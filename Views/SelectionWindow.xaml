@@ -1,0 +1,8 @@
+<Window x:Class="Mvlc.Views.SelectionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        ShowActivated="False" ResizeMode="NoResize" Topmost="False" Focusable="False" IsHitTestVisible="False">
+    <Border Background="{DynamicResource SelectionFillBrush}" BorderBrush="{DynamicResource SelectionBorderBrush}"
+            BorderThickness="1.5" CornerRadius="2"/>
+</Window>

@@ -1,0 +1,14 @@
+<Window x:Class="Mvlc.Views.DragGhostWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        ShowActivated="False" ResizeMode="NoResize" Topmost="True" Focusable="False" IsHitTestVisible="False"
+        FontFamily="Microsoft YaHei UI, Segoe UI">
+    <Border Background="#E61A1A22" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="5" Padding="10,6">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE714;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource FloatingTitleBrush}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="GhostText" Foreground="{DynamicResource FloatingTitleBrush}" FontSize="12.5" Margin="7,0,0,0"
+                       MaxWidth="360" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        </StackPanel>
+    </Border>
+</Window>

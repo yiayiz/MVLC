@@ -1,0 +1,253 @@
+<Window x:Class="Mvlc.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Width="840" Height="620"
+        FontFamily="Microsoft YaHei UI, Segoe UI" Foreground="{DynamicResource TextBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="42"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="56"/>
+            </Grid.RowDefinitions>
+
+            <!-- 标题栏 -->
+            <Border Grid.Row="0" Background="{DynamicResource TitleBarBrush}" CornerRadius="8,8,0,0" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <DockPanel Margin="16,0,8,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;"
+                            Click="Close_Click" ToolTip="关闭"/>
+                    <TextBlock Text="设置" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+
+            <!-- 内容 -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Padding="6,10">
+                    <ListBox x:Name="NavList" Style="{StaticResource DarkListBox}" SelectionChanged="NavList_SelectionChanged">
+                        <ListBoxItem Content="常规"/>
+                        <ListBoxItem Content="播放"/>
+                        <ListBoxItem Content="插件"/>
+                        <ListBoxItem Content="快捷键"/>
+                        <ListBoxItem Content="安全"/>
+                        <ListBoxItem Content="版本记录"/>
+                        <ListBoxItem Content="关于"/>
+                    </ListBox>
+                </Border>
+
+                <Grid Grid.Column="1" Margin="22,16,22,12">
+
+                    <!-- 常规 -->
+                    <StackPanel x:Name="GeneralPanel">
+                        <TextBlock Text="常规" Style="{StaticResource SectionTitle}"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="默认布局" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="LayoutCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" Width="240" HorizontalAlignment="Left" DisplayMemberPath="Name" SelectedValuePath="Id"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="皮肤" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="ThemeCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" Width="240" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="深色" Tag="Dark"/>
+                                <ComboBoxItem Content="浅色" Tag="Light"/>
+                                <ComboBoxItem Content="跟随系统" Tag="System"/>
+                            </ComboBox>
+                        </Grid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="最前端方式" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="TopmostCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" Width="240" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="不使用最前端功能" Tag="None"/>
+                                <ComboBoxItem Content="总在最前端" Tag="Always"/>
+                                <ComboBoxItem Content="播放视频时在最前端" Tag="Playing"/>
+                                <ComboBoxItem Content="全屏时总在最前端" Tag="Fullscreen"/>
+                            </ComboBox>
+                        </Grid>
+                        <CheckBox x:Name="RestoreLayoutCheck" Style="{StaticResource DarkCheckBox}" Content="启动时恢复上次使用的布局" Margin="0,0,0,12"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="50"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="新格默认音量" Style="{StaticResource FieldLabel}"/>
+                            <Slider x:Name="VolumeSlider" Grid.Column="1" Style="{StaticResource DarkSlider}" Minimum="0" Maximum="100" ValueChanged="VolumeSlider_ValueChanged"/>
+                            <TextBlock x:Name="VolumeValueText" Grid.Column="2" Style="{StaticResource FieldLabel}" HorizontalAlignment="Right" Text="100"/>
+                        </Grid>
+                        <CheckBox x:Name="AutoNextCheck" Style="{StaticResource DarkCheckBox}" Content="播完自动播放列表中的下一集" Margin="0,0,0,12"/>
+                        <CheckBox x:Name="ApplySpeedAllCheck" Style="{StaticResource DarkCheckBox}" Content="倍速调整同步到所有正在播放的格子" Margin="0,0,0,12"/>
+                        <CheckBox x:Name="CloseToTrayCheck" Style="{StaticResource DarkCheckBox}" Content="点击关闭按钮时最小化到托盘（静音并暂停所有视频）" Margin="0,0,0,12"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="硬件解码" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="HwdecCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" Width="240" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="自动（推荐）" Tag="auto-safe"/>
+                                <ComboBoxItem Content="D3D11VA" Tag="d3d11va"/>
+                                <ComboBoxItem Content="NVDEC" Tag="nvdec"/>
+                                <ComboBoxItem Content="关闭（软件解码）" Tag="no"/>
+                            </ComboBox>
+                        </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="截图保存目录" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="ScreenshotBox" Grid.Column="1" Style="{StaticResource DarkTextBox}" Margin="0,0,8,0"/>
+                            <Button Grid.Column="2" Content="浏览…" Style="{StaticResource DarkButton}" Click="BrowseScreenshot_Click"/>
+                        </Grid>
+                        <TextBlock Text="留空则保存到「图片\MVLC」。硬件解码修改后对之后新加载的视频生效。" Style="{StaticResource HintText}" Margin="150,0,0,0"/>
+                    </StackPanel>
+
+                    <!-- 播放 -->
+                    <StackPanel x:Name="PlaybackPanel" Visibility="Collapsed">
+                        <TextBlock Text="播放" Style="{StaticResource SectionTitle}"/>
+                        <CheckBox x:Name="SubAutoCheck" Style="{StaticResource DarkCheckBox}" Content="自动加载同名字幕（fuzzy）" Margin="0,0,0,12"/>
+                        <CheckBox x:Name="LoopNoNextCheck" Style="{StaticResource DarkCheckBox}" Content="没有下一个视频时循环播放当前视频" Margin="0,0,0,12"/>
+                        <CheckBox x:Name="ShowAllFilesCheck" Style="{StaticResource DarkCheckBox}" Content="文件浏览器显示全部文件（不过滤媒体扩展名）" Margin="0,0,0,16"/>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="操作栏自动隐藏：播放中鼠标静止" Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="OverlayHideCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" Width="110" Margin="8,0,0,0">
+                                <ComboBoxItem Content="不自动隐藏" Tag="0"/>
+                                <ComboBoxItem Content="1 秒" Tag="1"/>
+                                <ComboBoxItem Content="2 秒" Tag="2"/>
+                                <ComboBoxItem Content="3 秒" Tag="3"/>
+                                <ComboBoxItem Content="5 秒" Tag="5"/>
+                                <ComboBoxItem Content="8 秒" Tag="8"/>
+                                <ComboBoxItem Content="10 秒" Tag="10"/>
+                            </ComboBox>
+                        </Grid>
+                        <TextBlock Text="鼠标停在格子里不动超过设定时间后，操作栏自动隐藏；移动鼠标会重新显示。" Style="{StaticResource HintText}" Margin="0,0,0,16"/>
+                        <TextBlock Text="倍速预设（用逗号分隔）" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                        <TextBox x:Name="SpeedPresetsBox" Style="{StaticResource DarkTextBox}" Width="420" HorizontalAlignment="Left"/>
+                        <TextBlock Text="例如：0.75,1,1.25,1.5,1.75,2,2.5,3,4,5。快捷键 C 切到下一档、Z 切到上一档、X 还原 1.0x。" Style="{StaticResource HintText}" Margin="0,8,0,0" Width="460" HorizontalAlignment="Left"/>
+                    </StackPanel>
+
+                    <!-- 插件 -->
+                    <StackPanel x:Name="PluginPanel" Visibility="Collapsed">
+                        <TextBlock Text="插件" Style="{StaticResource SectionTitle}"/>
+                        <Border Background="{DynamicResource Panel2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="14,12">
+                            <StackPanel>
+                                <TextBlock Text="视频九宫格" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10"/>
+                                <CheckBox x:Name="VideoPluginCheck" Style="{StaticResource DarkCheckBox}" Content="启用视频九宫格（关闭后空格预览不读缓存、不调用 ffmpeg）" Margin="0,0,0,12"/>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="ffmpeg.exe" Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="FfmpegBox" Grid.Column="1" Style="{StaticResource DarkTextBox}" Margin="0,0,8,0" TextChanged="FfmpegBox_TextChanged"/>
+                                    <Button Grid.Column="2" Content="选择…" Style="{StaticResource DarkButton}" Click="BrowseFfmpeg_Click"/>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="90,0,0,8">
+                                    <Button Content="自动检测" Style="{StaticResource DarkButton}" Click="DetectFfmpeg_Click"/>
+                                    <TextBlock Text="截图比例" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="18,0,8,0"/>
+                                    <ComboBox x:Name="GridScaleCombo" Style="{StaticResource DarkComboBox}" Width="90">
+                                        <ComboBoxItem Content="40%" Tag="40"/>
+                                        <ComboBoxItem Content="50%" Tag="50"/>
+                                        <ComboBoxItem Content="80%" Tag="80"/>
+                                        <ComboBoxItem Content="100%" Tag="100"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <TextBlock x:Name="FfmpegStatusText" FontSize="12" Margin="90,0,0,10" Text=""/>
+                                <CheckBox x:Name="HidePreviewFolderCheck" Style="{StaticResource DarkCheckBox}" Content="在文件列表中隐藏缓存文件夹（_previewimg、_九宫格）" Margin="0,0,0,10"/>
+                                <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Width="520" HorizontalAlignment="Left"
+                                           Text="九宫格大图保存在视频所在目录的 _previewimg\视频文件名.jpg（3×3、2px 深灰缝、JPEG q3），与 FolderDeck 等程序共用缓存：已有图直接显示，没有时在文件列表选中视频按空格现场生成。列表缩略图使用 _previewimg\视频文件名.mini.jpg（播放时自动截取）。"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 快捷键 -->
+                    <DockPanel x:Name="HotkeyPanel" Visibility="Collapsed">
+                        <TextBlock DockPanel.Dock="Top" Text="快捷键" Style="{StaticResource SectionTitle}"/>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="恢复默认" Style="{StaticResource DarkButton}" Click="ResetHotkeys_Click"/>
+                            <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       Text="点击右侧按键后按下新的组合键即可修改；录制时按 Esc 取消。双击画面播放/暂停、鼠标滚轮调音量、Esc 退出放大/全屏为固定行为。"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="HotkeyListPanel" Margin="0,0,8,0"/>
+                        </ScrollViewer>
+                    </DockPanel>
+
+                    <!-- 安全 -->
+                    <StackPanel x:Name="SecurityPanel" Visibility="Collapsed">
+                        <TextBlock Text="安全" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock x:Name="PwdStatusText" FontSize="13" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,14"/>
+                        <StackPanel x:Name="CurrentPwdPanel" Margin="0,0,0,10">
+                            <TextBlock Text="当前密码" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
+                            <PasswordBox x:Name="CurrentPwdBox" Style="{StaticResource DarkPasswordBox}" Width="300" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                        <TextBlock Text="新密码" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
+                        <PasswordBox x:Name="NewPwdBox" Style="{StaticResource DarkPasswordBox}" Width="300" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                        <TextBlock Text="确认新密码" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
+                        <PasswordBox x:Name="ConfirmPwdBox" Style="{StaticResource DarkPasswordBox}" Width="300" HorizontalAlignment="Left" Margin="0,0,0,14"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Button Content="保存密码" Style="{StaticResource PrimaryButton}" Click="SavePwd_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="DisablePwdBtn" Content="关闭启动密码" Style="{StaticResource DarkButton}" Click="DisablePwd_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="PwdMessageText" FontSize="12" Foreground="{DynamicResource TealBrush}" Margin="0,0,0,12"/>
+                        <TextBlock Style="{StaticResource HintText}" Width="480" HorizontalAlignment="Left"
+                                   Text="启动密码默认不启用，只用于打开程序时解锁。密码以 PBKDF2 哈希保存在配置目录的 lock.dat 中，不保存明文。忘记密码时直接删除 lock.dat 即可重置，不会影响其他配置。"/>
+                        <Button Content="打开配置目录" Style="{StaticResource DarkButton}" Click="OpenConfigDir_Click" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+                    </StackPanel>
+
+                    <!-- 版本记录 -->
+                    <DockPanel x:Name="ChangelogPanel" Visibility="Collapsed">
+                        <TextBlock DockPanel.Dock="Top" Text="版本记录（每版内容都记在这里，越新越靠上）" Style="{StaticResource SectionTitle}"/>
+                        <TextBox x:Name="ChangelogText" Style="{StaticResource DarkTextBox}" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="12.5"
+                                 VerticalContentAlignment="Top" Padding="12,10"/>
+                    </DockPanel>
+
+                    <!-- 关于 -->
+                    <StackPanel x:Name="AboutPanel" Visibility="Collapsed">
+                        <TextBlock Text="关于" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock x:Name="AboutVersionText" FontSize="13" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="AboutMpvText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="AboutConfigText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,16" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="打开配置目录" Style="{StaticResource DarkButton}" Click="OpenConfigDir_Click" Margin="0,0,8,0"/>
+                            <Button Content="打开程序目录" Style="{StaticResource DarkButton}" Click="OpenAppDir_Click"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource HintText}" Margin="0,18,0,0" Width="480" HorizontalAlignment="Left"
+                                   Text="MVLC 多屏播放器：一个窗口同时播放多路视频，支持 10 种多屏布局、每格独立播放列表、拖放播放、倍速热键、文件浏览器（SMB / WebDAV 网络位置与缩略图）、收藏夹分组、局部放大、右键菜单、最前端方式、启动密码与多实例。播放内核为 mpv。"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <!-- 底部按钮 -->
+            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0">
+                    <Button Content="取消" Style="{StaticResource DarkButton}" Width="84" Click="Cancel_Click" Margin="0,0,10,0"/>
+                    <Button Content="确定" Style="{StaticResource PrimaryButton}" Width="84" Click="Ok_Click"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

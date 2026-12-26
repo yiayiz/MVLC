@@ -1,0 +1,8 @@
+bin/
+obj/
+build/
+.vs/
+*.user
+*.suo
+config/
+third_party/mpv/mpv.exe

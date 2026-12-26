@@ -1,0 +1,149 @@
+<Window x:Class="Mvlc.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Mvlc.Controls"
+        Title="MVLC 多屏播放器" Width="1440" Height="860" MinWidth="900" MinHeight="560"
+        Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="Microsoft YaHei UI, Segoe UI"
+        WindowStartupLocation="Manual" PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing"
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="42"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="24"/>
+        </Grid.RowDefinitions>
+
+        <!-- 工具栏 -->
+        <Border Grid.Row="0" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel Margin="10,0,8,0">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="MVLC" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="VersionText" Text="1.0" FontSize="11" Foreground="{DynamicResource SubtleBrush}" Margin="6,3,0,0" VerticalAlignment="Center"/>
+                    <Border Width="1" Height="18" Background="{DynamicResource BorderBrush}" Margin="12,0"/>
+                    <Button x:Name="LayoutButton" Style="{StaticResource ToolButton}" Click="LayoutButton_Click" ToolTip="选择多屏布局">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8FD;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="LayoutNameText" Text="4 横屏" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="8" Margin="6,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="FileBrowserBtn" Style="{StaticResource ToolButton}" Click="ToggleFileBrowser_Click" ToolTip="显示 / 折叠文件浏览器">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="文件浏览器" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="PlaylistBtn" Style="{StaticResource ToolButton}" Click="TogglePlaylist_Click" ToolTip="显示 / 折叠播放列表">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8FD;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="播放列表" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolButton}" Click="Fullscreen_Click" ToolTip="全屏 (F11)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="全屏" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" Click="Settings_Click" ToolTip="设置">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="设置" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 主区域 -->
+        <Grid Grid.Row="1" x:Name="MainArea">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="FileCol" Width="260"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="PlaylistCol" Width="240"/>
+            </Grid.ColumnDefinitions>
+
+            <controls:FileBrowserPanel x:Name="FileBrowser" Grid.Column="0"/>
+
+            <Grid Grid.Column="1" x:Name="CellArea">
+                <Grid x:Name="CellGrid" Background="{DynamicResource CellBgBrush}"/>
+
+                <Button x:Name="ExpandFileBtn" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,8,0,0"
+                        Width="24" Height="76" Style="{StaticResource ToolButton}" Click="ToggleFileBrowser_Click"
+                        ToolTip="展开文件浏览器" Visibility="Collapsed" Padding="0">
+                    <StackPanel>
+                        <TextBlock Text="文" FontSize="11.5" HorizontalAlignment="Center"/>
+                        <TextBlock Text="件" FontSize="11.5" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ExpandPlaylistBtn" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0"
+                        Width="24" Height="76" Style="{StaticResource ToolButton}" Click="TogglePlaylist_Click"
+                        ToolTip="展开播放列表" Visibility="Collapsed" Padding="0">
+                    <StackPanel>
+                        <TextBlock Text="列" FontSize="11.5" HorizontalAlignment="Center"/>
+                        <TextBlock Text="表" FontSize="11.5" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <controls:PlaylistPanel x:Name="PlaylistPanel" Grid.Column="2"/>
+
+            <!-- 空格预览面板：浮在主区域上方（默认盖住视频格子区域，可拖动移动） -->
+            <controls:PreviewPanel x:Name="PreviewPanel" Grid.ColumnSpan="3" Visibility="Collapsed"/>
+        </Grid>
+
+        <!-- 状态栏 -->
+        <Border Grid.Row="2" Background="{DynamicResource StatusBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="10,0,10,0">
+                <TextBlock x:Name="StatusRightText" DockPanel.Dock="Right" Text="" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"
+                           VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="StatusText" Text="就绪" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <!-- 布局选择弹层 -->
+        <Popup x:Name="LayoutPopup" PlacementTarget="{Binding ElementName=LayoutButton}" Placement="Bottom"
+               StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+            <Border Background="{DynamicResource TitleBarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,4,0,0">
+                <StackPanel>
+                    <TextBlock Text="选择多屏布局" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" Margin="2,0,0,8"/>
+                    <ItemsControl x:Name="LayoutItems">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Width="640"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ToolButton}" Click="LayoutItem_Click" Tag="{Binding}" Padding="6" Margin="2">
+                                    <StackPanel Width="148">
+                                        <controls:LayoutPreview Layout="{Binding}" Width="148" Height="83"/>
+                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontSize="12" Margin="2,6,0,0" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Description}" Foreground="{DynamicResource SubtleBrush}" FontSize="10.5" Margin="2,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- 启动密码锁屏 -->
+        <Grid x:Name="LockOverlay" Grid.RowSpan="3" Background="{DynamicResource BgBrush}" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="320">
+                <TextBlock Text="MVLC" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="LockVersionText" Text="1.0" FontSize="12.5" Foreground="{DynamicResource SubtleBrush}" HorizontalAlignment="Center" Margin="0,4,0,28"/>
+                <TextBlock Text="请输入启动密码" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
+                <PasswordBox x:Name="LockPwdBox" Style="{StaticResource DarkPasswordBox}" KeyDown="LockPwdBox_KeyDown"/>
+                <TextBlock x:Name="LockErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="12" Margin="0,8,0,0" MinHeight="18"/>
+                <Button Content="解锁" Style="{StaticResource PrimaryButton}" Click="Unlock_Click" Margin="0,8,0,0" Height="34"/>
+                <TextBlock Text="忘记密码？删除配置目录下的 lock.dat 即可重置。" Foreground="{DynamicResource HintSubBrush}" FontSize="11"
+                           HorizontalAlignment="Center" Margin="0,18,0,0"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
