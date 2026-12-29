@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <style name="Theme.MultiPlay" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.MultiPlay" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/accent</item>
-        <item name="colorOnPrimary">#06121F</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">@color/accent_dim</item>
         <item name="colorOnPrimaryContainer">@color/text_primary</item>
         <item name="colorSecondary">@color/accent</item>
@@ -16,14 +16,30 @@
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
     </style>
 
-    <style name="Theme.MultiPlay.Player" parent="Theme.MultiPlay">
+    <style name="Theme.MultiPlay.Player" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#4F9DFF</item>
+        <item name="colorOnPrimary">#06121F</item>
+        <item name="colorPrimaryContainer">#2B5C99</item>
+        <item name="colorOnPrimaryContainer">#F2F5F9</item>
+        <item name="colorSecondary">#4F9DFF</item>
+        <item name="colorSurface">#161B22</item>
+        <item name="colorOnSurface">#F2F5F9</item>
+        <item name="colorSurfaceVariant">#1F2630</item>
+        <item name="colorOnSurfaceVariant">#9AA7B8</item>
+        <item name="colorOutline">#2A323D</item>
+        <item name="android:colorBackground">#000000</item>
         <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">#F2F5F9</item>
+        <item name="android:textColorSecondary">#9AA7B8</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
     </style>
 
     <style name="Widget.MultiPlay.Toolbar" parent="Widget.Material3.Toolbar">

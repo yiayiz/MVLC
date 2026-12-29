@@ -27,8 +27,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import android.app.Activity
+import com.fang.multiplay.AppLog
 import com.fang.multiplay.R
 import com.fang.multiplay.data.PlayItem
 import com.fang.multiplay.data.Settings
@@ -39,7 +41,7 @@ import kotlin.math.abs
 class PlayerPaneView(
     context: Context,
     val paneId: Int,
-    val item: PlayItem,
+    initialItem: PlayItem,
     private val listener: Listener
 ) : FrameLayout(context) {
 
@@ -56,7 +58,12 @@ class PlayerPaneView(
         fun onPaneFavoriteToggle(pane: PlayerPaneView)
         fun onPaneFirstFrame(pane: PlayerPaneView)
         fun onPaneVolumeChanged(pane: PlayerPaneView, volume: Float)
+        fun onPaneMoreRequested(pane: PlayerPaneView, anchor: View) {}
+        fun onPaneEnded(pane: PlayerPaneView) {}
     }
+
+    var item: PlayItem = initialItem
+        private set
 
     val playerView: PlayerView = PlayerView(context)
     private val touchLayer: View = View(context)
@@ -68,6 +75,7 @@ class PlayerPaneView(
     private val btnFav: ImageButton = ImageButton(context)
     private val btnMax: ImageButton = ImageButton(context)
     private val btnClose: ImageButton = ImageButton(context)
+    private val btnMore: ImageButton = ImageButton(context)
     private val bottomBar: LinearLayout = LinearLayout(context)
     private val tvPos: TextView = TextView(context)
     private val seekBar: SeekBar = SeekBar(context)
@@ -240,6 +248,10 @@ class PlayerPaneView(
         btnClose.setOnClickListener { listener.onPaneClose(this) }
         topBar.addView(btnClose, LinearLayout.LayoutParams(dp(30f), dp(30f)))
 
+        styleIconButton(btnMore, R.drawable.ic_more_vert)
+        btnMore.setOnClickListener { listener.onPaneMoreRequested(this, btnMore) }
+        topBar.addView(btnMore, LinearLayout.LayoutParams(dp(30f), dp(30f)))
+
         val lp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP)
         lp.setMargins(dp(6f), dp(6f), dp(6f), 0)
         addView(topBar, lp)
@@ -401,6 +413,7 @@ class PlayerPaneView(
                 if (playbackState == Player.STATE_ENDED) {
                     showControls()
                     showBadge("播放结束 · 点播放重播")
+                    listener.onPaneEnded(this@PlayerPaneView)
                 }
             }
 
@@ -426,6 +439,7 @@ class PlayerPaneView(
         playerListener = l
         exo.addListener(l)
         exo.setPlaybackSpeed(speed)
+        applySubtitleStyle()
         attached = true
         handler.post(tickRunnable)
         updatePlayIcon()
@@ -442,6 +456,7 @@ class PlayerPaneView(
     }
 
     fun showError(error: PlaybackException) {
+        AppLog.append("player", "${item.title}: ${error.errorCodeName} ${error.cause?.message ?: error.message ?: ""}")
         val msg = when (error.errorCode) {
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "网络连接失败"
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "连接超时"
@@ -534,6 +549,50 @@ class PlayerPaneView(
 
     fun setTitle(title: String) {
         tvTitle.text = title
+    }
+
+    fun setItem(newItem: PlayItem) {
+        item = newItem
+        tvTitle.text = newItem.title
+    }
+
+    fun applySubtitleStyle() {
+        val sizeSp = when (Settings.subtitleSize) {
+            Settings.SUBTITLE_SMALL -> 12f
+            Settings.SUBTITLE_LARGE -> 20f
+            Settings.SUBTITLE_XLARGE -> 26f
+            else -> 16f
+        }
+        try {
+            val sv = playerView.subtitleView ?: return
+            sv.setStyle(
+                CaptionStyleCompat(
+                    Color.WHITE,
+                    Color.TRANSPARENT,
+                    Color.TRANSPARENT,
+                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                    Color.BLACK,
+                    null
+                )
+            )
+            sv.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun setPipMode(inPip: Boolean) {
+        if (inPip) {
+            topBar.visibility = View.GONE
+            bottomBar.visibility = View.GONE
+            centerBox.visibility = View.GONE
+            lockButton.visibility = View.GONE
+            errorBox.visibility = View.GONE
+            activeBorder.visibility = View.GONE
+            handler.removeCallbacks(hideRunnable)
+        } else {
+            activeBorder.visibility = if (active) View.VISIBLE else View.GONE
+            showControls()
+        }
     }
 
     fun showControls() {

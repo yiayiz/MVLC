@@ -37,7 +37,11 @@ data class MediaEntry(
     val lastModified: Long = 0L,
     val sourceId: String = "local",
     val uri: Uri? = null,
-    val isVideo: Boolean = false
+    val isVideo: Boolean = false,
+    val durationMs: Long = 0L,
+    val relativePath: String = "",
+    val dirPath: String = "",
+    val progressMs: Long = 0L
 )
 
 data class PlayItem(

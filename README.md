@@ -6,47 +6,51 @@
 
 | 版本 | 技术栈 | 平台 | 源码位置 | 安装包 |
 | --- | --- | --- | --- | --- |
-| **Windows 桌面版 v1.6** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | 仓库根目录 | [MVLC-v1.6-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.6/MVLC-v1.6-win-x64.zip) |
-| **Android 版 v1.0.0** | Kotlin + Media3 / ExoPlayer 1.5.1 | Android 8.0+（API 26） | [`android/`](android/) | [MVLC-v1.0.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.0.0/MVLC-v1.0.0-android.apk) |
+| **Windows 桌面版 v1.7** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | 仓库根目录 | [MVLC-v1.7-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.7/MVLC-v1.7-win-x64.zip) |
+| **Android 版 v1.1.0** | Kotlin + Media3 / ExoPlayer 1.5.1 | Android 8.0+（API 26） | [`android/`](android/) | [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) |
 
 两个版本各自独立：桌面版每格一个 mpv 进程，适合大屏监控/多路同看；Android 版原生 ExoPlayer 多窗格，针对折叠屏和触屏手势做了适配。详细说明见 [Windows 桌面版](#windows-桌面版) 与 [Android 版说明](android/README.md)。
 
 ## 功能对比
 
-| 功能 | Windows 桌面版 v1.6 | Android 版 v1.0.0 |
+| 功能 | Windows 桌面版 v1.7 | Android 版 v1.1.0 |
 | --- | --- | --- |
-| 同时播放路数 | 最多 12 格（10 种预置布局） | 最多 9 格（28 种预设布局 + 自动布局） |
+| 同时播放路数 | 最多 12 格（10 种预置布局） | 最多 9 格（27 种预设布局 + 自动布局） |
 | 播放内核 | mpv（独立进程，硬解） | Media3 / ExoPlayer（硬解优先） |
 | 自动布局 | 手动选布局 | 按视频横竖比例与屏幕尺寸自动评分选最优排布 |
 | 折叠屏适配 | — | 监听 FoldingFeature，展开/折叠自动重排 |
 | 拖拽分隔条 / 双击均分 | — | 支持 |
 | 布局保存 / 自动恢复 | 预置布局 | 上次自定义布局、上次预设、命名保存「我的布局」 |
-| 本地文件 | 文件浏览器（列表/缩略图视图、搜索） | MediaStore 列表 + 系统文件选择器（SAF） |
-| 网络位置 | SMB / WebDAV（密码 DPAPI 加密） | SMB（smbj）/ WebDAV（Basic + 自签名 HTTPS） |
+| 本地文件 | 文件浏览器（列表/缩略图视图、搜索） | 缩略图墙 / 列表双视图（可切换）、MediaStore + 系统文件选择器（SAF） |
+| 网络位置 | SMB / WebDAV（密码 DPAPI 加密） | SMB（smbj）/ WebDAV（Basic + 自签名 HTTPS，密码 Keystore 加密） |
 | 网络地址 | m3u8 / HLS | http(s)、m3u8(HLS)、mpd(DASH)、m3u 频道列表 |
-| 收藏 | 收藏夹分组、拖到收藏夹收藏 | 收藏标签页，跨来源、记住服务器凭据 |
-| 预览图 | 九宫格大图（ffmpeg 生成）+ 小缩略图 + 空格预览面板（缩放/平移） | 首次播放后自动截取首帧（最长边 480px） |
+| 大目录优化 | 后台加载 + 缩略图批量解析 + 列表虚拟化（500+ 文件不卡） | 后台加载 + 缩略图懒加载（并发 2 路）+ 列表/网格虚拟化 |
+| 收藏 | 收藏夹分组、拖到收藏夹收藏 | 收藏夹分组（新建/重命名/删除/移动） |
+| 预览图 | 九宫格大图（ffmpeg 生成）+ 小缩略图 + 空格预览面板（缩放/平移） | 缩略图墙：本地自动生成、远程按需生成（SMB/WebDAV/HTTP 随机读取），播放时自动截取首帧 |
+| 播放列表 | 每格播放列表 | 全局播放列表：自动播放下一集、窗格间切换/交换 |
 | 倍速 | Z / C / X 热键，每格独立 | 0.25x–4x，全部倍速，长按临时 2x |
-| 字幕 | mpv 字幕（GB18030 编码兼容） | 内嵌字幕 + 外挂字幕（SRT/ASS/VTT） |
+| 字幕 | mpv 字幕（GB18030 编码兼容） | 内嵌字幕 + 外挂字幕（SRT/ASS/VTT，自动识别 GBK/UTF-8）、同名字幕自动加载、字幕大小 |
 | 音轨切换 | 右键菜单 | 窗格「音轨/字幕」对话框 |
 | 画面比例 | 右键菜单 | 适应 / 填充 / 拉伸 |
 | 手势 | — | 单击显隐控制条、双击播放暂停、长按 2x、左右滑快进快退 ±90s、左半屏亮度、右半屏音量、窗格锁定 |
-| 声音模式 | 全局静音 / 还原（Ctrl+R / Ctrl+T） | 全部有声 / 仅当前窗格 / 全部静音 |
-| 记忆播放进度 | 支持 | 支持（>3 秒） |
+| 声音模式 | 全局静音 / 还原（Ctrl+R / Ctrl+T） | 全部有声 / 仅当前窗格 / 全部静音；音频焦点与耳机拔出自动暂停 |
+| 记忆播放进度 | 支持 | 支持（>3 秒），列表显示进度与播放次数 |
 | 循环播放 | 支持 | 支持 |
-| 截图 | S 键 | — |
+| 截图 | S 键 | 窗格菜单截图（存到相册 Pictures/MVLC） |
 | 局部放大 | Ctrl+左键框选放大、拖动平移、Ctrl+右键还原 | — |
-| 每格播放列表 | 支持（F4） | — |
-| 拖放 / 格子间拖动 | 支持（Ctrl 复制） | — |
+| 拖放 / 格子间拖动 | 支持（Ctrl 复制） | 窗格菜单交换窗格 |
 | 最前端方式 | 不使用 / 总在最前端 / 播放时 / 全屏时 | — |
 | 老板键 / 托盘 | Ctrl+L 静音暂停并缩到托盘 | — |
-| 启动密码 | 支持 | — |
-| 深色 / 浅色皮肤 | 支持 | 深色主题 |
+| 启动密码 | 支持 | 应用锁（4 位 PIN，可设锁定时长） |
+| 深色 / 浅色皮肤 | 支持 | 深色 / 浅色 / 跟随系统 |
 | 多实例 | 支持（Ctrl+N，配置共享） | — |
 | 快捷键自定义 | 支持 | — |
 | 屏幕方向 | — | 跟随陀螺仪 / 锁定竖屏 / 锁定横屏 |
 | 保持屏幕常亮 | — | 支持 |
-| 画中画 / 投屏 / 录制 | — | 未实现 |
+| 画中画 / 后台播放 | — | 支持（单窗格按 Home 进入画中画；后台播放可选） |
+| 排序 / 搜索 | 搜索、显示全部文件 | 名称/时间/大小排序（升降序）、当前列表搜索 |
+| 备份 / 日志 | 配置文件 | 导出/导入备份（JSON）、导出日志、崩溃记录 |
+| 投屏 / 录制 | — | 未实现 |
 
 ## Windows 桌面版
 
@@ -56,7 +60,7 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 
 ### 下载（绿色版）
 
-前往 [Releases](../../releases/tag/v1.6) 下载 `MVLC-v1.6-win-x64.zip`：
+前往 [Releases](../../releases/tag/v1.7) 下载 `MVLC-v1.7-win-x64.zip`：
 
 1. 解压到任意文件夹。
 2. 双击 `MVLC.exe` 即可运行（目标机器需安装 [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)）。
@@ -109,13 +113,20 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 
 竖屏优先排列：3 竖屏、4 竖屏、5 竖屏、8 竖屏、4 横屏、6 横屏（3×2）、9 横屏（3×3）、12 横屏（3×4）、4 竖屏双层 + 2 横屏、2 竖屏 + 2 横屏。
 
+### 大目录优化（v1.7）
+
+- 目录读取、缩略图解析全部在后台线程进行，加载时显示「加载中…」，界面不再冻结。
+- 缩略图按目录批量解析：每个目录只列一次 `_previewimg` / `_九宫格` 并读一次 `index.json`，不再对每个文件做多次网络往返（SMB 大目录从每文件 10+ 次往返降到每目录 1–2 次）。
+- 缩略图解码在后台分批进行；文件列表和缩略图视图启用虚拟化（`VirtualizingWrapPanel`），只创建可见区域的项容器。
+- 600 个文件的目录实测：UI 最大响应延迟从约 380ms 降到 20ms 以内。
+
 ## Android 版
 
-Android 原生多窗格视频播放器：一屏最多 9 个窗格同时播放，每格独立 ExoPlayer；支持 WebDAV / SMB / HTTP(S) / m3u8(HLS) / DASH / 本地文件，倍速、字幕、音轨、画面比例、收藏、自动预览图，分隔条可拖拽，布局可保存并自动恢复，针对折叠屏（vivo X Fold 5 等）做了自动布局适配。
+Android 原生多窗格视频播放器：一屏最多 9 个窗格同时播放，每格独立 ExoPlayer；支持 WebDAV / SMB / HTTP(S) / m3u8(HLS) / DASH / 本地文件，倍速、字幕、音轨、画面比例、收藏分组、缩略图墙、播放列表、截图、画中画、应用锁、深色/浅色主题，分隔条可拖拽，布局可保存并自动恢复，针对折叠屏（vivo X Fold 5 等）做了自动布局适配。
 
-- 应用名：MVLC，包名 `com.fang.multiplay`，版本 1.0.0（versionCode 1）
+- 应用名：MVLC，包名 `com.fang.multiplay`，版本 1.1.0（versionCode 2）
 - 最低 Android 8.0（API 26），目标 SDK 35（Android 15）
-- 安装包：[MVLC-v1.0.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.0.0/MVLC-v1.0.0-android.apk)（约 8.6 MB，已签名）
+- 安装包：[MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk)（约 8.6 MB，已签名）
 
 完整功能、使用说明、手势、设置与已知限制见 **[android/README.md](android/README.md)**。
 
@@ -128,7 +139,7 @@ MVLC\                      仓库根目录
   MainWindow.xaml(.cs)     主窗口：工具栏、布局网格、快捷键、托盘、老板键、全局静音、右键菜单、最前方式
   Models\                  布局定义与 10 种预置布局、媒体条目
   Mpv\                     mpv 子进程 + 命名管道 IPC 客户端
-  Controls\                视频格子（MpvHost / VideoCellControl）、文件浏览器、播放列表、布局预览、空格预览面板（PreviewPanel）
+  Controls\                视频格子（MpvHost / VideoCellControl）、文件浏览器、播放列表、布局预览、空格预览面板（PreviewPanel）、虚拟化缩略图面板（VirtualizingWrapPanel）
   Views\                   设置窗口、悬浮操作栏、漂浮标题、框选放大选框、网络位置对话框、输入对话框
   Services\                配置、收藏夹、网络位置（SMB/WebDAV）、九宫格预览（GridPreviewService）、小缩略图（PreviewService）、密码、主题、快捷键、托盘、拖放、日志
   Themes\                  Controls.xaml（样式）+ Dark.xaml / Light.xaml（调色板）
@@ -138,7 +149,7 @@ MVLC\                      仓库根目录
   docs\images\             界面截图
   android\                 Android 版完整工程（见 android/README.md）
     app\src\main\java\com\fang\multiplay\
-    app\src\test\          26 个单元/冒烟/功能/集成测试
+    app\src\test\          37 个单元/冒烟/功能/集成测试
     app\build.gradle.kts
     CHANGELOG.md           Android 版版本记录
     README.md / README.en.md
@@ -160,10 +171,10 @@ dotnet build MVLC.csproj -c Release
 
 # 发布某个版本到 ..\EXE\v<版本>（版本号取自 Services\AppInfo.cs）
 powershell -ExecutionPolicy Bypass -File build.ps1
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.6 -Force
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.7 -Force
 ```
 
-发布目录自带 `mpv\mpv.exe`，整个 `v1.6` 文件夹可直接拷贝运行（目标机器需安装 .NET 8 Desktop Runtime）。
+发布目录自带 `mpv\mpv.exe`，整个 `v1.7` 文件夹可直接拷贝运行（目标机器需安装 .NET 8 Desktop Runtime）。
 
 版本规则：版本号在 `Services/AppInfo.cs` 的 `Version` 常量中维护，从 1.0 开始，每次改动 +0.1；每次发版在 `CHANGELOG.md` 顶部新增 `## 版本号` 段落；发布到 `EXE\v<版本>\`，旧版本目录保留不覆盖。
 
@@ -174,7 +185,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.6 -Force
 ```bash
 cd android
 gradle :app:assembleRelease      # 输出 app/build/outputs/apk/release/app-release.apk
-gradle :app:testDebugUnitTest    # 运行 26 个测试
+gradle :app:testDebugUnitTest    # 运行 37 个测试
 ```
 
 SDK 路径通过 `ANDROID_HOME` 或 `android/local.properties`（不入库）配置。release 目前复用 `app/debug.keystore` 签名（仅用于自用安装）。详见 [android/README.md](android/README.md)。

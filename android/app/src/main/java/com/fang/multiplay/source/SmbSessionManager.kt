@@ -110,6 +110,13 @@ class SmbSessionManager private constructor() {
         handles.clear()
     }
 
+    /** 丢弃某个共享的缓存会话（断线重连时调用）。 */
+    @Synchronized
+    fun invalidate(cfg: ServerConfig, shareName: String) {
+        val key = "${cfg.id}|${cfg.host}:${cfg.port}:${cfg.username}:$shareName"
+        handles.remove(key)?.let { h -> runCatching { h.client.close() } }
+    }
+
     @Synchronized
     fun closeServer(serverId: String) {
         val keys = handles.keys.filter { it.startsWith("$serverId|") }

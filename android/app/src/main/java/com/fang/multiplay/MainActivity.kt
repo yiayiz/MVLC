@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,10 +27,14 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.fang.multiplay.data.AppLock
 import com.fang.multiplay.data.FavoriteStore
 import com.fang.multiplay.data.MediaEntry
+import com.fang.multiplay.data.MetaStore
 import com.fang.multiplay.data.PlayItem
 import com.fang.multiplay.data.ServerConfig
 import com.fang.multiplay.data.ServerStore
@@ -44,10 +49,12 @@ import com.fang.multiplay.source.SmbSessionManager
 import com.fang.multiplay.source.VideoFiles
 import com.fang.multiplay.source.WebDavClient
 import com.fang.multiplay.ui.EntryAdapter
+import com.fang.multiplay.ui.ThumbLoader
 import com.fang.multiplay.ui.dp
 import com.fang.multiplay.ui.setVisible
 import com.google.android.material.chip.Chip
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -67,10 +74,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: EntryAdapter
     private val selected = LinkedHashMap<String, PlayItem>()
     private val webDavClients = HashMap<String, WebDavClient>()
+    private var rawEntries: List<MediaEntry> = emptyList()
     private var entries: MutableList<MediaEntry> = ArrayList()
     private var currentTab: Tab = Tab.Local
     private var currentPath: String = ""
     private var searchQuery: String = ""
+    private var lastEmptyText: String? = null
+    private var favGroupFilter: String? = null
+    private var loadJob: Job? = null
+    private var locked = false
+    private var backgroundAt = 0L
+    private var lockDialog: AlertDialog? = null
 
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -107,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applySystemBars()
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(
@@ -121,9 +136,10 @@ class MainActivity : AppCompatActivity() {
             onLongClick = { onEntryLongClick(it) },
             onFavoriteClick = { onFavoriteClick(it) }
         )
-        binding.recycler.layoutManager = LinearLayoutManager(this)
         binding.recycler.adapter = adapter
         binding.recycler.itemAnimator = null
+        binding.recycler.setHasFixedSize(true)
+        applyViewMode()
 
         binding.btnAdd.setOnClickListener { showAddMenu() }
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
@@ -132,6 +148,8 @@ class MainActivity : AppCompatActivity() {
         binding.btnSelectAll.setOnClickListener { selectAllVisible() }
         binding.btnClear.setOnClickListener { clearSelection() }
         binding.btnPlay.setOnClickListener { playSelected() }
+        binding.btnViewMode.setOnClickListener { toggleViewMode() }
+        binding.btnSort.setOnClickListener { showSortMenu() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -144,10 +162,99 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        locked = Settings.appLockEnabled && AppLock.isSet()
         refreshChips()
         loadCurrent()
         updateBottomBar()
     }
+
+    private fun applySystemBars() {
+        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
+    }
+
+    // ================= 视图模式 / 排序 =================
+
+    private fun gridSpanCount(): Int {
+        val w = resources.configuration.screenWidthDp
+        return when {
+            w >= 840 -> 4
+            w >= 600 -> 3
+            else -> 2
+        }
+    }
+
+    private fun applyViewMode() {
+        val grid = Settings.viewMode == Settings.VIEW_GRID
+        adapter.setViewMode(grid)
+        binding.recycler.layoutManager = if (grid) GridLayoutManager(this, gridSpanCount()) else LinearLayoutManager(this)
+        binding.btnViewMode.setImageResource(if (grid) R.drawable.ic_view_list else R.drawable.ic_view_grid)
+    }
+
+    private fun toggleViewMode() {
+        Settings.viewMode = if (Settings.viewMode == Settings.VIEW_GRID) Settings.VIEW_LIST else Settings.VIEW_GRID
+        applyViewMode()
+    }
+
+    private fun showSortMenu() {
+        val options = listOf(
+            Settings.SORT_NAME_ASC to "名称 A → Z",
+            Settings.SORT_NAME_DESC to "名称 Z → A",
+            Settings.SORT_DATE_DESC to "修改时间（新 → 旧）",
+            Settings.SORT_DATE_ASC to "修改时间（旧 → 新）",
+            Settings.SORT_SIZE_DESC to "大小（大 → 小）",
+            Settings.SORT_SIZE_ASC to "大小（小 → 大）"
+        )
+        val popup = PopupMenu(this, binding.btnSort)
+        options.forEachIndexed { i, (mode, label) ->
+            popup.menu.add(0, i, i, if (Settings.sortMode == mode) "✓ $label" else label)
+        }
+        popup.menu.add(0, 100, 100, "刷新")
+        popup.setOnMenuItemClickListener { mi ->
+            if (mi.itemId == 100) {
+                loadCurrent()
+                return@setOnMenuItemClickListener true
+            }
+            Settings.sortMode = options[mi.itemId].first
+            applyFilterAndSort()
+            true
+        }
+        popup.show()
+    }
+
+    private fun sortEntries(list: List<MediaEntry>): List<MediaEntry> {
+        val folders = list.filter { it.isDirectory }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        val files = list.filter { !it.isDirectory }
+        val cmp: Comparator<MediaEntry> = when (Settings.sortMode) {
+            Settings.SORT_NAME_DESC -> compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
+            Settings.SORT_DATE_DESC -> compareByDescending<MediaEntry> { it.lastModified }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            Settings.SORT_DATE_ASC -> compareBy<MediaEntry> { it.lastModified }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            Settings.SORT_SIZE_DESC -> compareByDescending<MediaEntry> { it.size }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            Settings.SORT_SIZE_ASC -> compareBy<MediaEntry> { it.size }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+        }
+        return folders + files.sortedWith(cmp)
+    }
+
+    private fun applyFilterAndSort() {
+        val filtered = if (searchQuery.isEmpty()) rawEntries else rawEntries.filter { it.name.contains(searchQuery, true) }
+        entries = sortEntries(filtered).toMutableList()
+        adapter.submit(entries, selected.keys, favoriteKeys())
+        val empty = when {
+            entries.isNotEmpty() -> null
+            searchQuery.isNotEmpty() && rawEntries.isNotEmpty() -> "没有匹配「$searchQuery」的视频"
+            rawEntries.isEmpty() -> lastEmptyText
+            else -> null
+        }
+        binding.tvEmpty.text = empty ?: ""
+        binding.tvEmpty.setVisible(entries.isEmpty() && !empty.isNullOrEmpty())
+        binding.recycler.setVisible(entries.isNotEmpty())
+        updatePathBar()
+    }
+
+    // ================= 标签页 =================
 
     private fun refreshChips() {
         binding.chipGroup.removeAllViews()
@@ -195,48 +302,59 @@ class MainActivity : AppCompatActivity() {
         currentTab = tab
         currentPath = ""
         searchQuery = ""
+        favGroupFilter = null
         refreshChips()
         loadCurrent()
     }
 
     private fun loadCurrent() {
+        loadJob?.cancel()
         when (val tab = currentTab) {
             is Tab.Local -> loadLocal()
             is Tab.Favorites -> {
-                val list = FavoriteStore.all().map { item ->
+                val list = FavoriteStore.all(favGroupFilter).map { item ->
+                    val key = item.uri.toString()
                     MediaEntry(
                         name = item.title,
-                        path = item.uri.toString(),
+                        path = key,
                         isDirectory = false,
                         sourceId = item.sourceId,
                         uri = item.uri,
-                        isVideo = true
+                        isVideo = true,
+                        durationMs = MetaStore.duration(key),
+                        progressMs = MetaStore.position(key)
                     )
                 }
-                showEntries(list, if (list.isEmpty()) "还没有收藏，点视频右侧的星标即可收藏" else null)
+                showEntries(list, if (list.isEmpty()) "还没有收藏，点视频上的星标即可收藏" else null)
             }
             is Tab.Recent -> {
                 val list = ServerStore.recent().map { item ->
+                    val key = item.uri.toString()
                     MediaEntry(
                         name = item.title,
-                        path = item.uri.toString(),
+                        path = key,
                         isDirectory = false,
                         sourceId = item.sourceId,
                         uri = item.uri,
-                        isVideo = true
+                        isVideo = true,
+                        durationMs = MetaStore.duration(key),
+                        progressMs = MetaStore.position(key)
                     )
                 }
                 showEntries(list, if (list.isEmpty()) "暂无播放记录" else null)
             }
             is Tab.Url -> {
                 val list = UrlStore.all().map { item ->
+                    val key = item.uri.toString()
                     MediaEntry(
                         name = item.title,
-                        path = item.uri.toString(),
+                        path = key,
                         isDirectory = false,
                         sourceId = item.sourceId,
                         uri = item.uri,
-                        isVideo = true
+                        isVideo = true,
+                        durationMs = MetaStore.duration(key),
+                        progressMs = MetaStore.position(key)
                     )
                 }
                 showEntries(list, if (list.isEmpty()) "还没有添加网络地址，点右上角 + 添加" else null)
@@ -253,22 +371,24 @@ class MainActivity : AppCompatActivity() {
             return
         }
         setLoading(true)
-        lifecycleScope.launch {
-            val list = withContext(Dispatchers.IO) { LocalBrowser.queryVideos(this@MainActivity) }
-            val filtered = if (searchQuery.isEmpty()) list else list.filter { it.name.contains(searchQuery, true) }
-            setLoading(false)
-            val empty = when {
-                filtered.isNotEmpty() -> null
-                searchQuery.isNotEmpty() -> "没有匹配「$searchQuery」的视频"
-                else -> "没有找到本地视频，可点右上角 + 选择「系统文件选择」"
+        loadJob = lifecycleScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                runCatching { LocalBrowser.queryVideos(this@MainActivity) }.getOrElse {
+                    AppLog.append("local", "query failed: ${it.message}")
+                    emptyList()
+                }
             }
-            showEntries(filtered, empty)
+            setLoading(false)
+            val empty = if (list.isEmpty()) "没有找到本地视频，可点右上角 + 选择「系统文件选择」" else null
+            showEntries(list, empty)
         }
     }
 
     private fun loadServer(config: ServerConfig) {
         setLoading(true)
-        lifecycleScope.launch {
+        binding.tvEmpty.text = "加载中…"
+        binding.tvEmpty.setVisible(true)
+        loadJob = lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { listServer(config, currentPath) }
             }
@@ -276,6 +396,7 @@ class MainActivity : AppCompatActivity() {
             result.onSuccess { list ->
                 showEntries(list, if (list.isEmpty()) "此文件夹为空" else null)
             }.onFailure { e ->
+                AppLog.append("server", "list ${config.type} ${config.host} $currentPath failed: ${e.message}")
                 showEntries(emptyList(), "加载失败：${e.message ?: e.javaClass.simpleName}")
             }
         }
@@ -296,13 +417,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showEntries(list: List<MediaEntry>, emptyText: String?) {
-        entries = list.toMutableList()
-        adapter.submit(entries, selected.keys, favoriteKeys())
-        val showEmpty = entries.isEmpty() && !emptyText.isNullOrEmpty()
-        binding.tvEmpty.text = emptyText ?: ""
-        binding.tvEmpty.setVisible(showEmpty)
-        binding.recycler.setVisible(entries.isNotEmpty())
-        updatePathBar()
+        rawEntries = list
+        lastEmptyText = emptyText
+        applyFilterAndSort()
     }
 
     private fun setLoading(loading: Boolean) {
@@ -312,11 +429,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePathBar() {
         val tab = currentTab
+        val searchSuffix = if (searchQuery.isNotEmpty()) " · 搜索：$searchQuery" else ""
         val pathText = when (tab) {
-            is Tab.Local -> "本地视频" + if (searchQuery.isNotEmpty()) " · 搜索：$searchQuery" else ""
-            is Tab.Favorites -> "我的收藏"
-            is Tab.Recent -> "最近播放"
-            is Tab.Url -> "网络地址"
+            is Tab.Local -> "本地视频$searchSuffix"
+            is Tab.Favorites -> "我的收藏" + (favGroupFilter?.let { " / $it" } ?: "") + searchSuffix
+            is Tab.Recent -> "最近播放$searchSuffix"
+            is Tab.Url -> "网络地址$searchSuffix"
             is Tab.Server -> {
                 val root = tab.config.name.ifEmpty { tab.config.host }
                 val prefix = if (tab.config.type == SourceType.SMB) {
@@ -324,13 +442,143 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     root
                 }
-                if (currentPath.isEmpty()) prefix else "$prefix / ${currentPath.replace("/", " / ")}"
+                (if (currentPath.isEmpty()) prefix else "$prefix / ${currentPath.replace("/", " / ")}") + searchSuffix
             }
         }
         binding.tvPath.text = pathText
         binding.btnUp.alpha = if (tab is Tab.Server && currentPath.isNotEmpty()) 1f else 0.3f
         binding.btnSelectAll.setVisible(entries.any { !it.isDirectory })
+        refreshFavGroupBar()
     }
+
+    // ================= 收藏分组 =================
+
+    private fun refreshFavGroupBar() {
+        val show = currentTab is Tab.Favorites
+        binding.favGroupScroll.setVisible(show)
+        if (!show) return
+        binding.favGroupBar.removeAllViews()
+        val groups = FavoriteStore.groups()
+        if (favGroupFilter != null && favGroupFilter !in groups) favGroupFilter = null
+        val items = ArrayList<Pair<String, String?>>()
+        items.add("全部 (${FavoriteStore.all().size})" to null)
+        for (g in groups) items.add("$g (${FavoriteStore.count(g)})" to g)
+        var checked: Chip? = null
+        for ((label, filter) in items) {
+            val chip = Chip(this).apply {
+                text = label
+                isCheckable = true
+                isCheckedIconVisible = false
+                chipBackgroundColor = ColorStateList.valueOf(getColor(R.color.surface_high))
+                setTextColor(ColorStateList.valueOf(getColor(R.color.text_primary)))
+                chipStrokeColor = ColorStateList.valueOf(getColor(R.color.divider))
+                chipStrokeWidth = resources.displayMetrics.density
+                setOnClickListener {
+                    favGroupFilter = filter
+                    refreshFavGroupBar()
+                    loadCurrent()
+                }
+                setOnLongClickListener {
+                    if (filter != null) {
+                        showGroupActions(filter)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+            binding.favGroupBar.addView(chip)
+            if (filter == favGroupFilter) checked = chip
+        }
+        val addChip = Chip(this).apply {
+            text = "＋ 分组"
+            isCheckable = false
+            chipBackgroundColor = ColorStateList.valueOf(getColor(R.color.surface_high))
+            setTextColor(ColorStateList.valueOf(getColor(R.color.accent)))
+            setOnClickListener { promptNewGroup() }
+        }
+        binding.favGroupBar.addView(addChip)
+        checked?.isChecked = true
+    }
+
+    private fun promptNewGroup() {
+        val et = editText("分组名称（如：电影、监控）", "", InputType.TYPE_CLASS_TEXT)
+        val container = LinearLayout(this).apply {
+            setPadding(dp(20f), dp(8f), dp(20f), dp(4f))
+            addView(et)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("新建收藏分组")
+            .setView(container)
+            .setPositiveButton("创建") { _, _ ->
+                val name = et.text.toString().trim()
+                if (name.isEmpty()) return@setPositiveButton
+                if (FavoriteStore.addGroup(name)) {
+                    Toast.makeText(this, "已创建分组「$name」", Toast.LENGTH_SHORT).show()
+                    refreshFavGroupBar()
+                } else {
+                    Toast.makeText(this, "分组已存在", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun showGroupActions(group: String) {
+        AlertDialog.Builder(this)
+            .setTitle("分组：$group")
+            .setItems(arrayOf("重命名", "删除分组（收藏项移到「${FavoriteStore.DEFAULT_GROUP}」）")) { _, which ->
+                if (which == 0) {
+                    val et = editText("新名称", group, InputType.TYPE_CLASS_TEXT)
+                    val container = LinearLayout(this).apply {
+                        setPadding(dp(20f), dp(8f), dp(20f), dp(4f))
+                        addView(et)
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("重命名分组")
+                        .setView(container)
+                        .setPositiveButton("确定") { _, _ ->
+                            val newName = et.text.toString().trim()
+                            if (FavoriteStore.renameGroup(group, newName)) {
+                                if (favGroupFilter == group) favGroupFilter = newName
+                                refreshFavGroupBar()
+                                loadCurrent()
+                            } else {
+                                Toast.makeText(this, "名称无效或已存在", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .setNegativeButton("取消", null)
+                        .show()
+                } else {
+                    if (FavoriteStore.deleteGroup(group)) {
+                        if (favGroupFilter == group) favGroupFilter = null
+                        Toast.makeText(this, "已删除分组「$group」", Toast.LENGTH_SHORT).show()
+                        refreshFavGroupBar()
+                        loadCurrent()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun moveToGroupDialog(item: PlayItem) {
+        val groups = FavoriteStore.groups()
+        val current = FavoriteStore.groupOf(item.uri.toString())
+        val labels = groups.map { if (it == current) "✓ $it" else it }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("移动到分组")
+            .setItems(labels) { _, which ->
+                val target = groups[which]
+                if (FavoriteStore.moveToGroup(item.uri.toString(), target)) {
+                    Toast.makeText(this, "已移动到「$target」", Toast.LENGTH_SHORT).show()
+                    loadCurrent()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    // ================= 导航 =================
 
     private fun goUp() {
         if (currentTab is Tab.Server && currentPath.isNotEmpty()) {
@@ -356,11 +604,14 @@ class MainActivity : AppCompatActivity() {
             is Tab.Favorites -> {
                 AlertDialog.Builder(this)
                     .setTitle(entry.name)
-                    .setItems(arrayOf("立即播放", "取消收藏")) { _, which ->
-                        if (which == 0) startPlayer(listOf(item))
-                        else {
-                            FavoriteStore.remove(uri.toString())
-                            loadCurrent()
+                    .setItems(arrayOf("立即播放", "移动到分组…", "取消收藏")) { _, which ->
+                        when (which) {
+                            0 -> startPlayer(listOf(item))
+                            1 -> moveToGroupDialog(item)
+                            else -> {
+                                FavoriteStore.remove(uri.toString())
+                                loadCurrent()
+                            }
                         }
                     }
                     .show()
@@ -429,14 +680,68 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyViewMode()
+        applySystemBars()
+    }
+
     override fun onResume() {
         super.onResume()
         applyOrientation()
+        applySystemBars()
+        val app = application as App
+        if (Settings.appLockEnabled && AppLock.isSet()) {
+            val away = if (app.backgroundAt > 0) app.foregroundAt - app.backgroundAt else 0L
+            if (locked || (app.backgroundAt > 0 && away > Settings.lockTimeoutSec * 1000L)) {
+                locked = true
+                showLockDialog()
+            }
+        }
+        app.backgroundAt = 0
         if (::adapter.isInitialized) {
             adapter.setFavorites(favoriteKeys())
             adapter.notifyDataSetChanged()
         }
     }
+
+    // ================= 应用锁 =================
+
+    private fun showLockDialog() {
+        if (lockDialog?.isShowing == true) return
+        val et = editText("输入 4 位密码", "", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        val container = LinearLayout(this).apply {
+            setPadding(dp(20f), dp(12f), dp(20f), dp(4f))
+            addView(et)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("应用已锁定")
+            .setView(container)
+            .setCancelable(false)
+            .setPositiveButton("解锁", null)
+            .setNegativeButton("退出", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pin = et.text.toString().trim()
+                if (AppLock.verify(pin)) {
+                    locked = false
+                    dialog.dismiss()
+                } else {
+                    et.setText("")
+                    Toast.makeText(this, "密码错误", Toast.LENGTH_SHORT).show()
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                dialog.dismiss()
+                finishAffinity()
+            }
+        }
+        lockDialog = dialog
+        dialog.show()
+    }
+
+    // ================= 选择 / 播放 =================
 
     private fun toggleSelect(entry: MediaEntry) {
         val uri = entry.uri ?: return
@@ -496,6 +801,8 @@ class MainActivity : AppCompatActivity() {
         intent.putExtra(PlayerActivity.EXTRA_ITEMS, PlayItem.listToJson(items))
         startActivity(intent)
     }
+
+    // ================= 添加 / 服务器 =================
 
     private fun showAddMenu() {
         val popup = PopupMenu(this, binding.btnAdd)
@@ -760,7 +1067,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSearchDialog() {
-        val et = editText("搜索本地视频名称", searchQuery, InputType.TYPE_CLASS_TEXT)
+        val et = editText("搜索当前列表中的视频名称", searchQuery, InputType.TYPE_CLASS_TEXT)
         val container = LinearLayout(this).apply {
             setPadding(dp(20f), dp(8f), dp(20f), dp(4f))
             addView(et)
@@ -770,11 +1077,11 @@ class MainActivity : AppCompatActivity() {
             .setView(container)
             .setPositiveButton("搜索") { _, _ ->
                 searchQuery = et.text.toString().trim()
-                if (currentTab != Tab.Local) selectTab(Tab.Local) else loadCurrent()
+                applyFilterAndSort()
             }
             .setNeutralButton("清除") { _, _ ->
                 searchQuery = ""
-                if (currentTab != Tab.Local) selectTab(Tab.Local) else loadCurrent()
+                applyFilterAndSort()
             }
             .setNegativeButton("取消", null)
             .show()

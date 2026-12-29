@@ -63,7 +63,7 @@ object ServerStore {
         put("host", c.host)
         put("port", c.port)
         put("username", c.username)
-        put("password", c.password)
+        put("password", CryptoBox.encrypt(c.password))
         put("share", c.share)
         put("basePath", c.basePath)
         put("useHttps", c.useHttps)
@@ -82,7 +82,7 @@ object ServerStore {
         host = o.optString("host"),
         port = o.optInt("port", 0),
         username = o.optString("username"),
-        password = o.optString("password"),
+        password = CryptoBox.decrypt(o.optString("password")),
         share = o.optString("share"),
         basePath = o.optString("basePath"),
         useHttps = o.optBoolean("useHttps"),

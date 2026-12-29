@@ -1,13 +1,24 @@
 package com.fang.multiplay
 
+import android.app.PictureInPictureParams
+import android.content.BroadcastReceiver
+import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
+import android.util.Rational
 import android.view.SurfaceView
 import android.view.View
 import android.widget.EditText
@@ -20,6 +31,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -31,12 +43,14 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.fang.multiplay.data.FavoriteStore
 import com.fang.multiplay.data.LayoutStore
+import com.fang.multiplay.data.MetaStore
 import com.fang.multiplay.data.PlayItem
 import com.fang.multiplay.data.ServerStore
 import com.fang.multiplay.data.Settings
 import com.fang.multiplay.data.ThumbStore
 import com.fang.multiplay.databinding.ActivityPlayerBinding
 import com.fang.multiplay.player.MediaSourceBuilder
+import com.fang.multiplay.player.SubtitleHelper
 import com.fang.multiplay.ui.LayoutCodec
 import com.fang.multiplay.ui.LayoutEngine
 import com.fang.multiplay.ui.LayoutNode
@@ -44,6 +58,11 @@ import com.fang.multiplay.ui.LayoutPreset
 import com.fang.multiplay.ui.PlayerPaneView
 import com.fang.multiplay.ui.dp
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 
 @OptIn(UnstableApi::class)
@@ -60,6 +79,8 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
     private val panes = LinkedHashMap<Int, PlayerPaneView>()
     private val players = HashMap<Int, ExoPlayer>()
     private val aspects = HashMap<Int, Float>()
+    private val paneIndex = HashMap<Int, Int>()
+    private var allItems: List<PlayItem> = emptyList()
     private var nextPaneId = 1
     private var currentTree: LayoutNode? = null
     private var layoutMode = LayoutMode.AUTO
@@ -75,6 +96,36 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
     private var pendingSubtitlePaneId: Int? = null
     private val thumbCaptured = HashSet<Int>()
     private var initialLayoutApplied = false
+    private var inPip = false
+
+    // 音频焦点 / 耳机拔出
+    private val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    private var focusRequest: AudioFocusRequest? = null
+    private var hasAudioFocus = false
+    private var ducked = false
+    private val pausedForFocus = HashSet<Int>()
+    private var noisyReceiver: BroadcastReceiver? = null
+
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                pauseAllForFocus()
+                abandonAudioFocus()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pauseAllForFocus()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                ducked = true
+                applyAudio()
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                if (ducked) {
+                    ducked = false
+                    applyAudio()
+                }
+                resumeAfterFocus()
+            }
+        }
+    }
 
     private val subtitlePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val paneId = pendingSubtitlePaneId
@@ -89,8 +140,8 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val items = PlayItem.listFromJson(intent.getStringExtra(EXTRA_ITEMS))
-        if (items.isEmpty()) {
+        allItems = PlayItem.listFromJson(intent.getStringExtra(EXTRA_ITEMS))
+        if (allItems.isEmpty()) {
             finish()
             return
         }
@@ -100,6 +151,8 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         if (Settings.keepScreenOn) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = false
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(
@@ -112,8 +165,9 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         setupToolbar()
         setupSplitLayout()
 
-        for (item in items.take(MAX_PANES)) {
-            addPane(item)
+        val initial = allItems.take(MAX_PANES)
+        initial.forEachIndexed { index, item ->
+            addPane(item, index)
         }
         activePaneId = panes.keys.firstOrNull()
         updateActivePane()
@@ -160,7 +214,7 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         }
     }
 
-    private fun addPane(item: PlayItem): PlayerPaneView? {
+    private fun addPane(item: PlayItem, index: Int): PlayerPaneView? {
         if (panes.size >= MAX_PANES) return null
         val id = nextPaneId++
         val view = PlayerPaneView(this, id, item, this)
@@ -179,9 +233,11 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         view.setFavorite(FavoriteStore.isFavorite(item.uri.toString()))
         panes[id] = view
         players[id] = player
+        paneIndex[id] = index
         aspects[id] = LayoutEngine.DEFAULT_ASPECT
         preparePane(id, item)
         ServerStore.addRecent(item)
+        MetaStore.addPlay(item.uri.toString())
         return view
     }
 
@@ -190,12 +246,20 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         val view = panes[id] ?: return
         try {
             view.hideError()
+            if (externalSubtitles[id] == null && Settings.autoSubtitle) {
+                val auto = SubtitleHelper.findSameNameSubtitle(this, item.uri, item.title)
+                if (auto != null) {
+                    externalSubtitles[id] = SubtitleHelper.normalizeExternalSubtitle(this, auto)
+                }
+            }
             player.setMediaSource(MediaSourceBuilder.build(this, item, externalSubtitles[id]))
             player.prepare()
             player.playWhenReady = true
             val target = startPosition ?: if (Settings.rememberPosition) Settings.getPosition(item.uri.toString()) else 0L
             if (target > 3000) player.seekTo(target)
+            requestAudioFocusIfNeeded()
         } catch (e: Exception) {
+            AppLog.append("player", "prepare ${item.title} failed: ${e.message}")
             view.showErrorText("无法播放：${e.message ?: e.javaClass.simpleName}")
         }
     }
@@ -209,7 +273,7 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         }
         val pos = player.currentPosition
         val wasPlaying = player.playWhenReady
-        externalSubtitles[paneId] = uri
+        externalSubtitles[paneId] = SubtitleHelper.normalizeExternalSubtitle(this, uri)
         player.stop()
         preparePane(paneId, view.item, startPosition = pos)
         player.playWhenReady = wasPlaying
@@ -335,6 +399,7 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
     override fun onResume() {
         super.onResume()
         applyOrientation()
+        panes.values.forEach { it.applySubtitleStyle() }
     }
 
     private fun observeFold() {
@@ -359,6 +424,89 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         }
     }
 
+    // ================= 音频焦点 =================
+
+    private fun requestAudioFocusIfNeeded() {
+        if (hasAudioFocus) return
+        try {
+            val attrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
+                .build()
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(attrs)
+                .setAcceptsDelayedFocusGain(false)
+                .setWillPauseWhenDucked(false)
+                .setOnAudioFocusChangeListener(focusListener)
+                .build()
+            focusRequest = req
+            val res = audioManager.requestAudioFocus(req)
+            hasAudioFocus = res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        if (!hasAudioFocus) return
+        try {
+            focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        } catch (_: Exception) {
+        }
+        hasAudioFocus = false
+    }
+
+    private fun pauseAllForFocus() {
+        pausedForFocus.clear()
+        for ((id, p) in players) {
+            if (p.playWhenReady) {
+                pausedForFocus.add(id)
+                p.pause()
+            }
+        }
+        updatePlayAllIcon()
+    }
+
+    private fun resumeAfterFocus() {
+        if (pausedForFocus.isEmpty()) return
+        for (id in pausedForFocus) players[id]?.play()
+        pausedForFocus.clear()
+        updatePlayAllIcon()
+    }
+
+    private fun registerNoisyReceiver() {
+        if (noisyReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
+                pauseAllForFocus()
+                pausedForFocus.clear()
+            }
+        }
+        noisyReceiver = receiver
+        try {
+            val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(receiver, filter)
+            }
+        } catch (_: Exception) {
+            noisyReceiver = null
+        }
+    }
+
+    private fun unregisterNoisyReceiver() {
+        noisyReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: Exception) {
+            }
+        }
+        noisyReceiver = null
+    }
+
+    // ================= 播放控制 =================
+
     private fun togglePlayAll() {
         val anyPlaying = players.values.any { it.playWhenReady }
         players.values.forEach { p ->
@@ -373,6 +521,7 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
                 p.play()
             }
         }
+        if (!anyPlaying) requestAudioFocusIfNeeded()
         updatePlayAllIcon()
     }
 
@@ -404,7 +553,7 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
                 Settings.AUDIO_MUTE_ALL -> false
                 else -> id == activePaneId && !view.muted
             }
-            view.applyVolume(audible)
+            view.applyVolume(audible && !ducked)
         }
         binding.btnAudioMode.setImageResource(
             when (audioMode) {
@@ -419,6 +568,8 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         panes.values.forEach { it.setActive(it.paneId == activePaneId) }
         applyAudio()
     }
+
+    // ================= 布局菜单 =================
 
     private fun showLayoutMenu() {
         val n = panes.size
@@ -533,18 +684,23 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         popup.menu.add(0, 1, 1, "全部画面比例（适应/填充/拉伸）")
         popup.menu.add(0, 2, 2, "全部静音 / 取消静音")
         popup.menu.add(0, 3, 3, "循环播放：" + if (Settings.loopOne) "开" else "关")
-        popup.menu.add(0, 4, 4, "屏幕方向…")
-        popup.menu.add(0, 5, 5, "设置")
-        popup.menu.add(0, 6, 6, "操作说明")
+        popup.menu.add(0, 4, 4, "自动播放下一集：" + if (Settings.autoNext) "开" else "关")
+        popup.menu.add(0, 5, 5, "屏幕方向…")
+        popup.menu.add(0, 6, 6, "设置")
+        popup.menu.add(0, 7, 7, "操作说明")
         popup.setOnMenuItemClickListener { mi ->
             when (mi.itemId) {
                 0 -> showGlobalSpeedDialog()
                 1 -> cycleAllAspect()
                 2 -> toggleAllMute()
                 3 -> toggleLoop()
-                4 -> showOrientationDialog()
-                5 -> startActivity(Intent(this, SettingsActivity::class.java))
-                6 -> showHelpDialog()
+                4 -> {
+                    Settings.autoNext = !Settings.autoNext
+                    Toast.makeText(this, if (Settings.autoNext) "播放结束后自动切到下一集" else "已关闭自动播放下一集", Toast.LENGTH_SHORT).show()
+                }
+                5 -> showOrientationDialog()
+                6 -> startActivity(Intent(this, SettingsActivity::class.java))
+                7 -> showHelpDialog()
             }
             true
         }
@@ -619,8 +775,10 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
             左半屏上下滑动：调节亮度
             右半屏上下滑动：调节音量
             拖动分隔条：调整窗格大小（双击分隔条均分）
+            窗格右上角 ⋮：播放列表 / 截图 / 外挂字幕 / 重试 / 交换窗格
             布局菜单：自动布局 / 预设布局 / 保存当前布局 / 我的布局
             顶部按钮：全部播放/暂停、声音模式、布局、更多
+            单窗格时按 Home 键可进入画中画（可在设置中关闭）
         """.trimIndent()
         AlertDialog.Builder(this)
             .setTitle("操作说明")
@@ -628,6 +786,176 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
             .setPositiveButton("知道了", null)
             .show()
     }
+
+    // ================= 窗格菜单 / 播放列表 / 截图 =================
+
+    override fun onPaneMoreRequested(pane: PlayerPaneView, anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, 0, 0, "播放列表 / 切换视频…")
+        popup.menu.add(0, 1, 1, "截图")
+        popup.menu.add(0, 2, 2, "加载外挂字幕…")
+        popup.menu.add(0, 3, 3, "重试")
+        if (panes.size > 1) popup.menu.add(0, 4, 4, "与其他窗格交换…")
+        popup.menu.add(0, 5, 5, "关闭窗格")
+        popup.setOnMenuItemClickListener { mi ->
+            when (mi.itemId) {
+                0 -> showPlaylistDialog(pane)
+                1 -> captureScreenshot(pane)
+                2 -> {
+                    pendingSubtitlePaneId = pane.paneId
+                    subtitlePicker.launch(arrayOf("*/*"))
+                }
+                3 -> onPaneRetry(pane)
+                4 -> showSwapDialog(pane)
+                5 -> onPaneClose(pane)
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun showPlaylistDialog(pane: PlayerPaneView) {
+        if (allItems.isEmpty()) return
+        val usedBy = HashMap<Int, Int>()
+        for ((pid, idx) in paneIndex) usedBy[idx] = pid
+        val labels = allItems.mapIndexed { idx, item ->
+            val prefix = when {
+                paneIndex[pane.paneId] == idx -> "▶ "
+                usedBy.containsKey(idx) -> "窗格 ${panes.keys.toList().indexOf(usedBy[idx]) + 1} · "
+                else -> ""
+            }
+            "$prefix${idx + 1}. ${item.title}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("播放列表（${allItems.size} 个）")
+            .setItems(labels) { _, which ->
+                switchPaneToIndex(pane, which)
+            }
+            .setNeutralButton("下一集") { _, _ ->
+                val next = findNextUnused(pane.paneId)
+                if (next >= 0) switchPaneToIndex(pane, next)
+                else Toast.makeText(this, "没有下一集了", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    private fun findNextUnused(paneId: Int): Int {
+        val cur = paneIndex[paneId] ?: return -1
+        val used = paneIndex.filterKeys { it != paneId }.values.toSet()
+        for (i in cur + 1 until allItems.size) {
+            if (i !in used) return i
+        }
+        return -1
+    }
+
+    private fun switchPaneToIndex(pane: PlayerPaneView, index: Int) {
+        if (index !in allItems.indices) return
+        val id = pane.paneId
+        val other = paneIndex.entries.firstOrNull { it.key != id && it.value == index }
+        if (other != null) {
+            val cur = paneIndex[id] ?: return
+            val otherPane = panes[other.key] ?: return
+            paneIndex[id] = index
+            paneIndex[other.key] = cur
+            loadItemIntoPane(pane, allItems[index])
+            loadItemIntoPane(otherPane, allItems[cur])
+            Toast.makeText(this, "已交换两个窗格的视频", Toast.LENGTH_SHORT).show()
+        } else {
+            paneIndex[id] = index
+            loadItemIntoPane(pane, allItems[index])
+        }
+    }
+
+    private fun loadItemIntoPane(pane: PlayerPaneView, item: PlayItem) {
+        val id = pane.paneId
+        savePosition(id)
+        externalSubtitles.remove(id)
+        thumbCaptured.remove(id)
+        pane.setItem(item)
+        pane.setFavorite(FavoriteStore.isFavorite(item.uri.toString()))
+        preparePane(id, item)
+        applyAudio()
+        ServerStore.addRecent(item)
+        MetaStore.addPlay(item.uri.toString())
+    }
+
+    private fun showSwapDialog(pane: PlayerPaneView) {
+        val others = panes.values.filter { it.paneId != pane.paneId }
+        if (others.isEmpty()) return
+        val labels = others.mapIndexed { i, p -> "窗格 ${panes.keys.toList().indexOf(p.paneId) + 1}：${p.item.title}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("与哪个窗格交换？")
+            .setItems(labels) { _, which ->
+                val target = others[which]
+                val a = paneIndex[pane.paneId] ?: return@setItems
+                val b = paneIndex[target.paneId] ?: return@setItems
+                paneIndex[pane.paneId] = b
+                paneIndex[target.paneId] = a
+                loadItemIntoPane(pane, allItems[b])
+                loadItemIntoPane(target, allItems[a])
+                Toast.makeText(this, "已交换窗格", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun captureScreenshot(pane: PlayerPaneView) {
+        val sv = pane.playerView.videoSurfaceView as? SurfaceView
+        if (sv == null || sv.width <= 0 || sv.height <= 0) {
+            Toast.makeText(this, "当前画面不可截图", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val bmp = Bitmap.createBitmap(sv.width, sv.height, Bitmap.Config.ARGB_8888)
+        try {
+            android.view.PixelCopy.request(sv, bmp, { result ->
+                if (result == android.view.PixelCopy.SUCCESS) {
+                    val saved = saveScreenshot(bmp)
+                    if (saved != null) {
+                        Toast.makeText(this, "截图已保存：$saved", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(this, "截图保存失败", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Toast.makeText(this, "截图失败（错误码 $result）", Toast.LENGTH_SHORT).show()
+                }
+            }, Handler(Looper.getMainLooper()))
+        } catch (e: Exception) {
+            AppLog.append("screenshot", e.message ?: "")
+            Toast.makeText(this, "截图失败：${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun saveScreenshot(bitmap: Bitmap): String? {
+        val name = "MVLC_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
+        return try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/MVLC")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+                contentResolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+                "Pictures/MVLC/$name"
+            } else {
+                val base = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir
+                val dir = File(base, "MVLC").apply { mkdirs() }
+                val f = File(dir, name)
+                FileOutputStream(f).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                f.absolutePath
+            }
+        } catch (e: Exception) {
+            AppLog.append("screenshot", "save failed: ${e.message}")
+            null
+        }
+    }
+
+    // ================= 音轨 / 字幕 =================
 
     private fun showTracksDialog(pane: PlayerPaneView) {
         val player = players[pane.paneId] ?: return
@@ -684,7 +1012,7 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
                 }
             }
         }
-        labels.add("加载外挂字幕文件（SRT / ASS / VTT）…")
+        labels.add("加载外挂字幕文件（SRT / ASS / VTT，自动识别 GBK/UTF-8）…")
         actions.add {
             pendingSubtitlePaneId = pane.paneId
             subtitlePicker.launch(arrayOf("*/*"))
@@ -694,6 +1022,8 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
             .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
             .show()
     }
+
+    // ================= 窗格回调 =================
 
     override fun onPaneActivated(pane: PlayerPaneView) {
         if (activePaneId != pane.paneId) {
@@ -709,6 +1039,7 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         players.remove(id)?.release()
         panes.remove(id)
         aspects.remove(id)
+        paneIndex.remove(id)
         externalSubtitles.remove(id)
         thumbCaptured.remove(id)
         if (panes.isEmpty()) {
@@ -786,9 +1117,20 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
         Toast.makeText(this, if (fav) "已收藏" else "已取消收藏", Toast.LENGTH_SHORT).show()
     }
 
+    override fun onPaneEnded(pane: PlayerPaneView) {
+        if (Settings.loopOne || !Settings.autoNext) return
+        val next = findNextUnused(pane.paneId)
+        if (next >= 0) {
+            paneIndex[pane.paneId] = next
+            loadItemIntoPane(pane, allItems[next])
+        }
+    }
+
     override fun onPaneFirstFrame(pane: PlayerPaneView) {
-        if (!Settings.autoThumbnail) return
         val uri = pane.item.uri.toString()
+        val dur = players[pane.paneId]?.duration ?: 0L
+        if (dur > 0 && dur != C.TIME_UNSET) MetaStore.setDuration(uri, dur)
+        if (!Settings.autoThumbnail) return
         if (ThumbStore.has(uri)) return
         if (!thumbCaptured.add(pane.paneId)) return
         binding.splitLayout.postDelayed({ captureThumbnail(pane) }, 1500)
@@ -836,38 +1178,79 @@ class PlayerActivity : AppCompatActivity(), PlayerPaneView.Listener {
     }
 
     private fun savePosition(id: Int) {
-        if (!Settings.rememberPosition) return
         val p = players[id] ?: return
         val view = panes[id] ?: return
+        val uri = view.item.uri.toString()
         val pos = p.currentPosition
-        if (pos > 3000 && p.duration > 0) {
-            Settings.setPosition(view.item.uri.toString(), pos)
+        val dur = p.duration
+        if (dur > 0 && dur != C.TIME_UNSET) MetaStore.setDuration(uri, dur)
+        if (pos > 0) MetaStore.setPosition(uri, pos)
+        if (!Settings.rememberPosition) return
+        if (pos > 3000 && dur > 0) {
+            Settings.setPosition(uri, pos)
         }
+    }
+
+    // ================= 画中画 =================
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!Settings.pipEnabled || panes.size != 1 || inPip) return
+        if (Build.VERSION.SDK_INT < 26) return
+        try {
+            val aspect = aspects[panes.keys.first()] ?: LayoutEngine.DEFAULT_ASPECT
+            val ratio = aspect.coerceIn(0.42f, 2.39f)
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
+                .build()
+            enterPictureInPictureMode(params)
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        binding.toolbar.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        panes.values.forEach { it.setPipMode(isInPictureInPictureMode) }
+    }
+
+    // ================= 生命周期 =================
+
+    override fun onStart() {
+        super.onStart()
+        registerNoisyReceiver()
+        if (playingBeforeStop.isNotEmpty()) {
+            for (id in playingBeforeStop) players[id]?.play()
+            playingBeforeStop.clear()
+            requestAudioFocusIfNeeded()
+        }
+        updatePlayAllIcon()
     }
 
     override fun onStop() {
         super.onStop()
+        if (inPip) return
+        if (Settings.backgroundPlay) {
+            for (id in players.keys) savePosition(id)
+            return
+        }
         playingBeforeStop.clear()
         for ((id, p) in players) {
             if (p.playWhenReady) playingBeforeStop.add(id)
             p.pause()
             savePosition(id)
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (playingBeforeStop.isNotEmpty()) {
-            for (id in playingBeforeStop) players[id]?.play()
-            playingBeforeStop.clear()
-        }
-        updatePlayAllIcon()
+        unregisterNoisyReceiver()
+        abandonAudioFocus()
     }
 
     override fun onDestroy() {
         for (id in players.keys.toList()) {
             savePosition(id)
         }
+        unregisterNoisyReceiver()
+        abandonAudioFocus()
         panes.values.forEach { it.detach() }
         players.values.forEach { it.release() }
         players.clear()
