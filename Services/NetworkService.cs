@@ -288,18 +288,21 @@ public static class NetworkService
             return ListShares(ServerOf(uncDir));
         }
         var di = new DirectoryInfo(uncDir);
-        foreach (var d in di.GetDirectories())
+        foreach (var info in di.EnumerateFileSystemInfos())
         {
-            try
+            if (info is DirectoryInfo d)
             {
-                if (d.Attributes.HasFlag(FileAttributes.System) && d.Attributes.HasFlag(FileAttributes.Hidden)) continue;
+                try
+                {
+                    if (d.Attributes.HasFlag(FileAttributes.System) && d.Attributes.HasFlag(FileAttributes.Hidden)) continue;
+                }
+                catch { }
+                result.Add(new NetEntry { Name = d.Name, Path = d.FullName, IsFolder = true });
             }
-            catch { }
-            result.Add(new NetEntry { Name = d.Name, Path = d.FullName, IsFolder = true });
-        }
-        foreach (var f in di.GetFiles())
-        {
-            result.Add(new NetEntry { Name = f.Name, Path = f.FullName, IsFolder = false, Size = f.Length });
+            else if (info is FileInfo f)
+            {
+                result.Add(new NetEntry { Name = f.Name, Path = f.FullName, IsFolder = false, Size = f.Length });
+            }
         }
         return result;
     }

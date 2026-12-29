@@ -164,7 +164,7 @@ public partial class VideoCellControl : UserControl
 
     public async Task LoadPathsAsync(IEnumerable<string> rawPaths, bool replacePlaylist = true)
     {
-        var files = ExpandMediaFiles(rawPaths);
+        var files = await Task.Run(() => ExpandMediaFiles(rawPaths));
         if (files.Count == 0)
         {
             Toast?.Invoke(this, "没有找到可播放的媒体文件");
@@ -488,9 +488,9 @@ public partial class VideoCellControl : UserControl
         StateChanged?.Invoke(this);
     }
 
-    public void AddToPlaylist(IEnumerable<string> rawPaths)
+    public async Task AddToPlaylistAsync(IEnumerable<string> rawPaths)
     {
-        var files = ExpandMediaFiles(rawPaths);
+        var files = await Task.Run(() => ExpandMediaFiles(rawPaths));
         if (files.Count == 0)
         {
             Toast?.Invoke(this, "没有找到可播放的媒体文件");

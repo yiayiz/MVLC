@@ -584,7 +584,7 @@ public partial class MainWindow : Window
     private async Task DistributeFilesAsync(string[] raw)
     {
         if (PreviewPanel.IsOpen) PreviewPanel.Close();
-        var files = VideoCellControl.ExpandMediaFiles(raw);
+        var files = await Task.Run(() => VideoCellControl.ExpandMediaFiles(raw));
         if (files.Count == 0)
         {
             ShowToast("没有找到可播放的媒体文件");

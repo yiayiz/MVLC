@@ -241,6 +241,20 @@ public static class GridPreviewService
         public string? G { get; set; }
     }
 
+    /// <summary>读取目录的 index.json：源文件名 → 九宫格文件名（批量缩略图解析用，避免逐文件网络往返）。</summary>
+    public static Dictionary<string, string> ReadIndexNameMap(string dir)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in ReadIndex(dir))
+        {
+            var e = kv.Value;
+            if (e == null || string.IsNullOrEmpty(e.G)) continue;
+            var v = string.IsNullOrEmpty(e.V) ? kv.Key : e.V;
+            if (!string.IsNullOrEmpty(v)) map[v] = e.G!;
+        }
+        return map;
+    }
+
     private static Dictionary<string, IndexEntry> ReadIndex(string dir)
     {
         var result = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);

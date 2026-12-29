@@ -24,6 +24,8 @@ public sealed class FileEntry : INotifyPropertyChanged
     public long Size { get; init; }
     public string Glyph { get; init; } = "";
     public Brush GlyphBrush { get; init; } = Brushes.Gray;
+    /// <summary>已解析到的缩略图文件路径（后台批量解析，UI 线程按需解码）。</summary>
+    public string? ThumbPath { get; set; }
 
     private ImageSource? _thumbnail;
     public ImageSource? Thumbnail
@@ -52,7 +54,8 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
 
     private const string FavDragFormat = "MvlcFavItem";
 
-    private readonly ObservableCollection<FileEntry> _entries = new();
+    private ObservableCollection<FileEntry> _entries = new();
+    private Dictionary<string, FileEntry> _entryIndex = new(StringComparer.OrdinalIgnoreCase);
     private BrowseMode _mode = BrowseMode.Local;
     private NetworkBinding? _netBinding;
     private string _currentDir = "";
@@ -104,12 +107,13 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
         {
             if (Math.Abs(_thumbWidth - value) < 0.01) return;
             _thumbWidth = value;
-            RaiseProps(nameof(ThumbWidth), nameof(ThumbHeight), nameof(ThumbCellWidth));
+            RaiseProps(nameof(ThumbWidth), nameof(ThumbHeight), nameof(ThumbCellWidth), nameof(ThumbCellHeight));
         }
     }
 
     public double ThumbHeight => Math.Round(_thumbWidth * 9.0 / 16.0);
     public double ThumbCellWidth => Math.Max(60, _thumbWidth + 4);
+    public double ThumbCellHeight => ThumbHeight + 42;
 
     public string CurrentDirectory => _currentDir;
 
@@ -151,11 +155,16 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            var entry = _entries.FirstOrDefault(e => string.Equals(e.FullPath, mediaPath, StringComparison.OrdinalIgnoreCase));
-            if (entry == null) return;
-            var img = LoadThumb(thumbPath);
-            if (img != null) entry.Thumbnail = img;
+            if (!_entryIndex.TryGetValue(mediaPath, out var entry)) return;
+            entry.ThumbPath = thumbPath;
+            _ = LoadThumbIntoAsync(entry, thumbPath);
         }));
+    }
+
+    private async Task LoadThumbIntoAsync(FileEntry entry, string thumbPath)
+    {
+        var img = await Task.Run(() => LoadThumb(thumbPath));
+        if (img != null) entry.Thumbnail = img;
     }
 
     private static ImageSource? LoadThumb(string path)
@@ -246,7 +255,6 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
                 _netBinding = NetworkService.Bindings.FirstOrDefault(b =>
                     string.Equals(b.Type, "smb", StringComparison.OrdinalIgnoreCase) &&
                     dir.StartsWith(NetworkService.NormalizeUnc(b.Address), StringComparison.OrdinalIgnoreCase));
-                if (_netBinding != null) NetworkService.ConnectSmb(_netBinding, out _);
                 _currentDir = dir.TrimEnd('\\');
                 PathBox.Text = _currentDir;
                 Reload();
@@ -286,73 +294,44 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
     private async Task ReloadAsync()
     {
         int token = ++_navToken;
-        _entries.Clear();
         var folderBrush = ThemeBrush("FolderBrush");
         var videoBrush = ThemeBrush("VideoBrush");
         var audioBrush = ThemeBrush("AudioBrush");
         var fileBrush = ThemeBrush("FileBrush");
         bool showAll = ShowAllCheck.IsChecked == true;
+        bool hideCache = SettingsService.Current.HidePreviewFolder;
+        var mode = _mode;
+        var dir = _currentDir;
+        var webdavPath = _webdavPath;
+        var binding = _netBinding;
 
+        SetEntries(new List<FileEntry>());
+        CountText.Text = "加载中…";
+
+        List<FileEntry> result;
         try
         {
-            if (_mode == BrowseMode.Local)
+            if (mode == BrowseMode.WebDav && binding != null)
             {
-                if (string.IsNullOrEmpty(_currentDir) || !Directory.Exists(_currentDir)) return;
-                var di = new DirectoryInfo(_currentDir);
-                bool hideCache = SettingsService.Current.HidePreviewFolder;
-                var dirs = di.GetDirectories()
-                    .Where(d => !(hideCache && GridPreviewService.IsCacheFolderName(d.Name)))
-                    .Where(d => !(d.Attributes.HasFlag(FileAttributes.System) && d.Attributes.HasFlag(FileAttributes.Hidden)))
-                    .OrderBy(d => d.Name, Comparer<string>.Create(MediaTypes.NaturalCompare))
-                    .ToList();
-                foreach (var d in dirs)
-                {
-                    _entries.Add(new FileEntry { Name = d.Name, FullPath = d.FullName, IsFolder = true, Glyph = "\uE8B7", GlyphBrush = folderBrush });
-                }
-                var files = di.GetFiles()
-                    .Where(f => showAll || MediaTypes.IsPlayableFile(f.Name))
-                    .OrderBy(f => f.Name, Comparer<string>.Create(MediaTypes.NaturalCompare))
-                    .ToList();
-                foreach (var f in files) _entries.Add(MakeFileEntry(f.Name, f.FullName, f.Length, folderBrush, videoBrush, audioBrush, fileBrush));
-            }
-            else if (_mode == BrowseMode.Smb)
-            {
-                if (string.IsNullOrEmpty(_currentDir)) return;
-                if (_netBinding != null) NetworkService.ConnectSmb(_netBinding, out _);
-                if (!NetworkService.IsServerRoot(_currentDir) && !Directory.Exists(_currentDir))
-                {
-                    CountText.Text = "无法访问：" + _currentDir;
-                    return;
-                }
-                var list = NetworkService.ListSmb(_netBinding ?? new NetworkBinding(), _currentDir);
-                bool hideCacheSmb = SettingsService.Current.HidePreviewFolder;
-                foreach (var e in list)
-                {
-                    if (e.IsFolder)
-                    {
-                        if (hideCacheSmb && GridPreviewService.IsCacheFolderName(e.Name)) continue;
-                        _entries.Add(new FileEntry { Name = e.Name, FullPath = e.Path, IsFolder = true, Glyph = "\uE8B7", GlyphBrush = folderBrush });
-                    }
-                    else if (showAll || MediaTypes.IsPlayableFile(e.Name))
-                        _entries.Add(MakeFileEntry(e.Name, e.Path, e.Size, folderBrush, videoBrush, audioBrush, fileBrush));
-                }
-            }
-            else if (_mode == BrowseMode.WebDav && _netBinding != null)
-            {
-                var list = await NetworkService.ListWebDavAsync(_netBinding, _webdavPath).ConfigureAwait(true);
+                var list = await NetworkService.ListWebDavAsync(binding, webdavPath).ConfigureAwait(true);
                 if (token != _navToken) return;
+                result = new List<FileEntry>();
                 foreach (var e in list)
                 {
                     if (e.IsFolder)
                     {
-                        _entries.Add(new FileEntry { Name = e.Name, FullPath = e.Path, IsFolder = true, Glyph = "\uE8B7", GlyphBrush = folderBrush });
+                        result.Add(new FileEntry { Name = e.Name, FullPath = e.Path, IsFolder = true, Glyph = "\uE8B7", GlyphBrush = folderBrush });
                     }
                     else if (showAll || MediaTypes.IsPlayableFile(e.Name))
                     {
-                        var url = NetworkService.BuildWebDavPlayUrl(_netBinding, e.Path);
-                        _entries.Add(MakeFileEntry(e.Name, url, e.Size, folderBrush, videoBrush, audioBrush, fileBrush));
+                        var url = NetworkService.BuildWebDavPlayUrl(binding, e.Path);
+                        result.Add(MakeFileEntry(e.Name, url, e.Size, folderBrush, videoBrush, audioBrush, fileBrush));
                     }
                 }
+            }
+            else
+            {
+                result = await Task.Run(() => BuildEntries(mode, dir, binding, showAll, hideCache, folderBrush, videoBrush, audioBrush, fileBrush, token));
             }
         }
         catch (Exception ex)
@@ -366,9 +345,85 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
             return;
         }
         if (token != _navToken) return;
-        int folderCount = _entries.Count(e => e.IsFolder);
-        CountText.Text = $"{folderCount} 个文件夹 · {_entries.Count - folderCount} 个文件";
-        LoadThumbnails();
+        SetEntries(result);
+        int folderCount = result.Count(e => e.IsFolder);
+        CountText.Text = $"{folderCount} 个文件夹 · {result.Count - folderCount} 个文件";
+        _ = LoadThumbnailsAsync(token);
+    }
+
+    /// <summary>在后台线程读取目录（本地 / SMB）并批量解析缩略图路径，避免大目录阻塞界面。</summary>
+    private List<FileEntry> BuildEntries(BrowseMode mode, string dir, NetworkBinding? binding, bool showAll, bool hideCache,
+        Brush folderBrush, Brush videoBrush, Brush audioBrush, Brush fileBrush, int token)
+    {
+        var list = new List<FileEntry>();
+        if (mode == BrowseMode.Local)
+        {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return list;
+            var di = new DirectoryInfo(dir);
+            var dirs = di.GetDirectories()
+                .Where(d => !(hideCache && GridPreviewService.IsCacheFolderName(d.Name)))
+                .Where(d => !(d.Attributes.HasFlag(FileAttributes.System) && d.Attributes.HasFlag(FileAttributes.Hidden)))
+                .OrderBy(d => d.Name, Comparer<string>.Create(MediaTypes.NaturalCompare))
+                .ToList();
+            foreach (var d in dirs)
+            {
+                if (token != _navToken) return list;
+                list.Add(new FileEntry { Name = d.Name, FullPath = d.FullName, IsFolder = true, Glyph = "\uE8B7", GlyphBrush = folderBrush });
+            }
+            var files = di.GetFiles()
+                .Where(f => showAll || MediaTypes.IsPlayableFile(f.Name))
+                .OrderBy(f => f.Name, Comparer<string>.Create(MediaTypes.NaturalCompare))
+                .ToList();
+            foreach (var f in files) list.Add(MakeFileEntry(f.Name, f.FullName, f.Length, folderBrush, videoBrush, audioBrush, fileBrush));
+            AttachThumbPaths(dir, list);
+        }
+        else if (mode == BrowseMode.Smb)
+        {
+            if (string.IsNullOrEmpty(dir)) return list;
+            if (binding != null) NetworkService.ConnectSmb(binding, out _);
+            if (!NetworkService.IsServerRoot(dir) && !Directory.Exists(dir))
+                throw new IOException("无法访问：" + dir);
+            var entries = NetworkService.ListSmb(binding ?? new NetworkBinding(), dir);
+            foreach (var e in entries)
+            {
+                if (token != _navToken) return list;
+                if (e.IsFolder)
+                {
+                    if (hideCache && GridPreviewService.IsCacheFolderName(e.Name)) continue;
+                    list.Add(new FileEntry { Name = e.Name, FullPath = e.Path, IsFolder = true, Glyph = "\uE8B7", GlyphBrush = folderBrush });
+                }
+                else if (showAll || MediaTypes.IsPlayableFile(e.Name))
+                {
+                    list.Add(MakeFileEntry(e.Name, e.Path, e.Size, folderBrush, videoBrush, audioBrush, fileBrush));
+                }
+            }
+            if (!NetworkService.IsServerRoot(dir)) AttachThumbPaths(dir, list);
+        }
+        return list;
+    }
+
+    private static void AttachThumbPaths(string dir, List<FileEntry> list)
+    {
+        var videos = list.Where(e => !e.IsFolder && e.IsVideo && !e.FullPath.Contains("://", StringComparison.Ordinal)).ToList();
+        if (videos.Count == 0) return;
+        var map = PreviewService.BuildThumbnailMap(dir, videos.Select(v => v.Name));
+        foreach (var v in videos)
+        {
+            if (map.TryGetValue(v.Name, out var thumb)) v.ThumbPath = thumb;
+        }
+    }
+
+    private void SetEntries(List<FileEntry> list)
+    {
+        var oc = new ObservableCollection<FileEntry>(list);
+        _entries = oc;
+        _entryIndex = new Dictionary<string, FileEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in list)
+        {
+            if (!e.IsFolder) _entryIndex[e.FullPath] = e;
+        }
+        FileList.ItemsSource = oc;
+        ThumbList.ItemsSource = oc;
     }
 
     private static FileEntry MakeFileEntry(string name, string fullPath, long size, Brush folderBrush, Brush videoBrush, Brush audioBrush, Brush fileBrush)
@@ -393,17 +448,29 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
         };
     }
 
-    /// <summary>只读取已有缩略图（_previewimg\视频名.mini.jpg，没有就退回九宫格大图），不做任何后台生成。</summary>
-    private void LoadThumbnails()
+    /// <summary>后台分批解码已有缩略图（_previewimg\视频名.mini.jpg，没有就退回九宫格大图），不做任何后台生成。</summary>
+    private async Task LoadThumbnailsAsync(int token)
     {
-        foreach (var e in _entries)
+        var items = _entries.Where(e => !e.IsFolder && e.IsVideo && !string.IsNullOrEmpty(e.ThumbPath)).ToList();
+        if (items.Count == 0) return;
+        const int batch = 16;
+        for (int i = 0; i < items.Count; i += batch)
         {
-            if (e.IsFolder || !e.IsVideo) continue;
-            if (e.FullPath.Contains("://", StringComparison.Ordinal)) continue;
-            var cached = PreviewService.TryGetThumbnail(e.FullPath);
-            if (cached == null) continue;
-            var img = LoadThumb(cached);
-            if (img != null) e.Thumbnail = img;
+            if (token != _navToken) return;
+            var chunk = items.GetRange(i, Math.Min(batch, items.Count - i));
+            var decoded = await Task.Run(() =>
+            {
+                var list = new List<(FileEntry Entry, ImageSource Image)>();
+                foreach (var e in chunk)
+                {
+                    var img = LoadThumb(e.ThumbPath!);
+                    if (img != null) list.Add((e, img));
+                }
+                return list;
+            });
+            if (token != _navToken) return;
+            foreach (var (entry, img) in decoded) entry.Thumbnail = img;
+            await Task.Yield();
         }
     }
 
@@ -427,7 +494,7 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
             SettingsService.Current.FileViewMode = _viewMode;
             SettingsService.Save();
         }
-        if (thumb) LoadThumbnails();
+        if (thumb) _ = LoadThumbnailsAsync(_navToken);
     }
 
     private void ListMode_Click(object sender, RoutedEventArgs e) => ApplyViewMode("list", persist: true);
@@ -586,6 +653,7 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
             int slash = rest.IndexOf('/');
             NavigateWebDav(_netBinding, slash >= 0 ? rest[slash..] : "/");
         }
+        else if (text.StartsWith(@"\\", StringComparison.Ordinal)) Navigate(text);
         else if (Directory.Exists(text)) Navigate(text);
         else if (File.Exists(text)) FileActivated?.Invoke(text);
         else Toast?.Invoke("路径不存在：" + text);

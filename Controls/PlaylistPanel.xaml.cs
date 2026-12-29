@@ -92,7 +92,7 @@ public partial class PlaylistPanel : UserControl
         };
         if (dlg.ShowDialog() == true)
         {
-            _cell.AddToPlaylist(dlg.FileNames);
+            _ = _cell.AddToPlaylistAsync(dlg.FileNames);
         }
     }
 

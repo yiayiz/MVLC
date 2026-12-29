@@ -51,6 +51,71 @@ public static class PreviewService
     /// <summary>播放自动截图前检查：已有 .mini.jpg 就不再截。</summary>
     public static string? TryGetPreview(string? mediaPath) => TryGetMini(mediaPath);
 
+    /// <summary>
+    /// 批量解析一个目录下视频的缩略图路径（在后台线程调用）。
+    /// 对 SMB/UNC 目录只列一次 _previewimg / _九宫格 并读一次 index.json，
+    /// 避免逐个文件做多次网络往返导致大目录卡顿。返回：文件名 → 缩略图路径。
+    /// </summary>
+    public static Dictionary<string, string> BuildThumbnailMap(string dir, IEnumerable<string> mediaFileNames)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrEmpty(dir)) return map;
+        var names = mediaFileNames.Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (names.Count == 0) return map;
+
+        var previewDir = Path.Combine(dir, GridPreviewService.DirName);
+        var legacyDir = Path.Combine(dir, GridPreviewService.LegacyDirName);
+        var previewFiles = ListFilesSafe(previewDir);
+        var legacyFiles = ListFilesSafe(legacyDir);
+        var indexMap = previewFiles.Count > 0 ? GridPreviewService.ReadIndexNameMap(previewDir) : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var name in names)
+        {
+            string? hit = FindFile(previewFiles, name + GridPreviewService.MiniSuffix)
+                ?? FindFile(previewFiles, name + GridPreviewService.GridSuffix)
+                ?? FindFile(previewFiles, name + ".png");
+            if (hit == null && indexMap.TryGetValue(name, out var gridName))
+                hit = FindFile(previewFiles, gridName);
+            if (hit == null)
+            {
+                hit = FindFile(legacyFiles, name + GridPreviewService.GridSuffix)
+                    ?? FindFile(legacyFiles, name + ".png");
+            }
+            if (hit == null)
+            {
+                var mediaPath = Path.Combine(dir, name);
+                var fb = GridPreviewService.FallbackMiniPath(mediaPath);
+                if (fb.Length > 0 && GridPreviewService.IsValidFile(fb)) hit = fb;
+                else
+                {
+                    fb = GridPreviewService.FallbackGridPath(mediaPath);
+                    if (fb.Length > 0 && GridPreviewService.IsValidFile(fb)) hit = fb;
+                }
+            }
+            if (hit != null) map[name] = hit;
+        }
+        return map;
+    }
+
+    private static Dictionary<string, string> ListFilesSafe(string dir)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (!Directory.Exists(dir)) return map;
+            foreach (var f in Directory.EnumerateFiles(dir))
+            {
+                var n = Path.GetFileName(f);
+                if (!string.IsNullOrEmpty(n)) map[n] = f;
+            }
+        }
+        catch { }
+        return map;
+    }
+
+    private static string? FindFile(Dictionary<string, string> files, string name) =>
+        files.TryGetValue(name, out var p) ? p : null;
+
     public static void NotifyReady(string mediaPath)
     {
         var p = TryGetThumbnail(mediaPath);

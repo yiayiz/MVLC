@@ -1,6 +1,7 @@
 <UserControl x:Class="Mvlc.Controls.FileBrowserPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Mvlc.Controls"
              Focusable="False">
     <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
         <Grid>
@@ -66,6 +67,8 @@
                 </DockPanel>
 
                 <ListBox x:Name="FileList" Grid.Row="3" Style="{StaticResource DarkListBox}" SelectionMode="Extended"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                         ScrollViewer.CanContentScroll="True"
                          MouseDoubleClick="FileList_MouseDoubleClick" PreviewMouseLeftButtonDown="FileList_PreviewMouseLeftButtonDown"
                          PreviewMouseMove="FileList_PreviewMouseMove" KeyDown="FileList_KeyDown"
                          SelectionChanged="FileList_SelectionChanged" PreviewMouseWheel="FileList_PreviewMouseWheel"
@@ -99,13 +102,17 @@
                 </ListBox>
 
                 <ListBox x:Name="ThumbList" Grid.Row="3" Style="{StaticResource DarkListBox}" SelectionMode="Extended" Visibility="Collapsed"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                         ScrollViewer.CanContentScroll="True"
                          MouseDoubleClick="ThumbList_MouseDoubleClick" PreviewMouseLeftButtonDown="ThumbList_PreviewMouseLeftButtonDown"
                          PreviewMouseMove="ThumbList_PreviewMouseMove" KeyDown="ThumbList_KeyDown"
                          SelectionChanged="ThumbList_SelectionChanged" PreviewMouseWheel="ThumbList_PreviewMouseWheel"
                          ContextMenuOpening="ThumbList_ContextMenuOpening">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel/>
+                            <local:VirtualizingWrapPanel
+                                ItemWidth="{Binding ThumbCellWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                ItemHeight="{Binding ThumbCellHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
