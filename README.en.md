@@ -2,11 +2,59 @@
 
 **English** | [中文](README.md)
 
+A multi-screen video player that plays several videos on one screen at once, available as a **Windows desktop version** and an **Android version**, both in this repository:
+
+| Version | Tech stack | Platform | Source | Installer |
+| --- | --- | --- | --- | --- |
+| **Windows desktop v1.6** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | Repository root | [MVLC-v1.6-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.6/MVLC-v1.6-win-x64.zip) |
+| **Android v1.0.0** | Kotlin + Media3 / ExoPlayer 1.5.1 | Android 8.0+ (API 26) | [`android/`](android/) | [MVLC-v1.0.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.0.0/MVLC-v1.0.0-android.apk) |
+
+The two versions are independent: the desktop version runs one mpv process per cell and suits large-screen monitoring and multi-stream viewing; the Android version uses native ExoPlayer panes with foldable-screen support and touch gestures. See [Windows desktop](#windows-desktop) below and the [Android README](android/README.en.md) for details.
+
+## Feature comparison
+
+| Feature | Windows desktop v1.6 | Android v1.0.0 |
+| --- | --- | --- |
+| Simultaneous streams | Up to 12 cells (10 preset layouts) | Up to 9 panes (28 preset layouts + auto layout) |
+| Playback core | mpv (separate process, hardware decoding) | Media3 / ExoPlayer (hardware decoding preferred) |
+| Auto layout | Manual layout selection | Scores arrangements by video aspect ratio and screen size |
+| Foldable support | — | Listens to FoldingFeature, re-lays out on fold/unfold |
+| Draggable splitters / double-tap to even out | — | Supported |
+| Layout save / auto restore | Preset layouts | Last custom layout, last preset, named "My layouts" |
+| Local files | File browser (list/thumbnail views, search) | MediaStore list + system file picker (SAF) |
+| Network locations | SMB / WebDAV (passwords encrypted with DPAPI) | SMB (smbj) / WebDAV (Basic + self-signed HTTPS) |
+| Network URLs | m3u8 / HLS | http(s), m3u8 (HLS), mpd (DASH), m3u channel lists |
+| Favorites | Favorite groups, drag onto a group | Favorites tab, cross-source, remembers server credentials |
+| Previews | 3×3 grid previews (ffmpeg) + small thumbnails + space preview panel (zoom/pan) | First frame captured automatically after playback starts (longest edge 480 px) |
+| Speed | Z / C / X hotkeys, per cell | 0.25x–4x, speed for all, long-press for temporary 2x |
+| Subtitles | mpv subtitles (GB18030 encoding supported) | Embedded subtitles + external subtitles (SRT/ASS/VTT) |
+| Audio tracks | Context menu | Pane "Audio / Subtitles" dialog |
+| Aspect ratio | Context menu | Fit / fill / stretch |
+| Gestures | — | Tap to toggle controls, double-tap play/pause, long-press 2x, swipe to seek ±90 s, left-half brightness, right-half volume, pane lock |
+| Audio modes | Global mute / restore (Ctrl+R / Ctrl+T) | All audible / active pane only / all muted |
+| Resume position | Supported | Supported (>3 s) |
+| Loop | Supported | Supported |
+| Screenshot | S key | — |
+| Region zoom | Ctrl+left-drag to zoom, drag to pan, Ctrl+right-click to reset | — |
+| Per-cell playlist | Supported (F4) | — |
+| Drag & drop / drag between cells | Supported (Ctrl to copy) | — |
+| Always-on-top modes | Off / always / while playing / fullscreen | — |
+| Boss key / tray | Ctrl+L mutes, pauses and minimizes to tray | — |
+| Startup password | Supported | — |
+| Dark / light skins | Supported | Dark theme |
+| Multiple instances | Supported (Ctrl+N, shared config) | — |
+| Customizable hotkeys | Supported | — |
+| Screen orientation | — | Follow sensor / lock portrait / lock landscape |
+| Keep screen on | — | Supported |
+| PiP / casting / recording | — | Not implemented |
+
+## Windows desktop
+
 A Windows desktop multi-screen player: play multiple videos in one window, each cell running its own mpv process. Supports drag & drop, per-cell playlists, speed hotkeys, a file browser (SMB / WebDAV network locations and thumbnails), favorite groups, zoom, context menus, always-on-top modes, a startup password, multiple instances, and dark/light skins.
 
 ![MVLC](docs/images/mvlc.png)
 
-## Download (portable)
+### Download (portable)
 
 Go to [Releases](../../releases/latest) and download `MVLC-v1.6-win-x64.zip`:
 
@@ -14,51 +62,7 @@ Go to [Releases](../../releases/latest) and download `MVLC-v1.6-win-x64.zip`:
 2. Double-click `MVLC.exe` to run (the target machine needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)).
 3. Requires Windows 10 / 11 x64.
 
-## Repository layout
-
-```
-MVLC\                    Repository root (source)
-  MVLC.csproj
-  App.xaml(.cs)          Entry point: OLE init, Job Object, theme, config loading
-  MainWindow.xaml(.cs)   Main window: toolbar, layout grid, hotkeys, tray, boss key, global mute, context menus, always-on-top modes
-  Models\                Layout definitions with 10 presets, media items
-  Mpv\                   mpv child process + named-pipe IPC client
-  Controls\              Video cell (MpvHost / VideoCellControl), file browser, playlist, layout preview, space preview panel (PreviewPanel)
-  Views\                 Settings window, floating action bar, floating title, zoom selection box, network location dialog, input dialog
-  Services\              Config, favorites, network locations (SMB/WebDAV), 3x3 grid preview (GridPreviewService), small thumbnails (PreviewService), password, theme, hotkeys, tray, drag & drop, logging
-  Themes\                Controls.xaml (styles) + Dark.xaml / Light.xaml (palettes)
-  third_party\mpv\       mpv runtime (mpv.exe is not distributed with the source repo, see below)
-  CHANGELOG.md           Version history (embedded in the app, shown in Settings → Version history)
-  build.ps1              Release script
-  docs\images\           Screenshots
-```
-
-> Release output defaults to `..\EXE\v<version>\` next to the repository (not committed).
-
-## Build and release
-
-Requires the .NET 8 SDK (Windows).
-
-> The source repository does not include `third_party\mpv\mpv.exe` (~120 MB, over GitHub's file size limit). Before building from source, download an mpv Windows build (e.g. [mpv-player-windows](https://github.com/zhongfly/mpv-winbuild/releases) or [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake/releases)) and put `mpv.exe` at `third_party\mpv\mpv.exe`; `mpv\fonts.conf` is already in the repository.
-
-```powershell
-# Development build (outputs to bin\Release\net8.0-windows)
-dotnet build MVLC.csproj -c Release
-
-# Release a version to ..\EXE\v<version> (version comes from Services\AppInfo.cs)
-powershell -ExecutionPolicy Bypass -File build.ps1
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.6 -Force
-```
-
-The release folder includes `mpv\mpv.exe`; the whole `v1.6` folder can be copied and run directly (the target machine needs the .NET 8 Desktop Runtime).
-
-## Versioning rules
-
-- The version is maintained in the `Version` constant in `Services/AppInfo.cs`, starting at 1.0 and incremented by 0.1 for each change.
-- Each release adds a `## <version>` section at the top of `CHANGELOG.md`; the in-app "Settings → Version history" shows entries newest first.
-- Releases go to `EXE\v<version>\`; older version folders are kept.
-
-## Configuration and data
+### Configuration and data
 
 - Config folder: `%AppData%\MVLC\` (shared by all instances and versions; falls back to `config\` in the program folder if not writable)
   - `settings.json` settings (auto-synced across instances)
@@ -69,7 +73,7 @@ The release folder includes `mpv\mpv.exe`; the whole `v1.6` folder can be copied
   - `logs\` app logs and per-cell mpv logs
   - `mpv-input.conf` mpv mouse bindings (click to select a cell, double-click to play/pause, context menu, wheel for volume)
 
-## Hotkeys (all customizable in Settings → Hotkeys)
+### Hotkeys (all customizable in Settings → Hotkeys)
 
 | Key | Action |
 |---|---|
@@ -91,7 +95,7 @@ The release folder includes `mpv\mpv.exe`; the whole `v1.6` folder can be copied
 | Ctrl+right-click | Reset zoom |
 | Right-click video | Cell context menu (play, speed, screenshot, favorite, open file/folder, close, exit, etc.) |
 
-## Preview images / thumbnails (`_previewimg`)
+### Preview images / thumbnails (`_previewimg`)
 
 - Hidden folder `_previewimg` in the video's directory (legacy `_九宫格` folder is read-only compatible):
   - `<video name>.jpg`: 3x3 grid preview (3×3, 2px dark gray gaps, JPEG q3). Shown directly if generated by FolderDeck etc.; otherwise generated on demand when a video is selected in the file list and Space is pressed (requires ffmpeg; path can be set / auto-detected / screenshot ratio adjusted in Settings → Plugins).
@@ -101,13 +105,85 @@ The release folder includes `mpv\mpv.exe`; the whole `v1.6` folder can be copied
 - The space preview panel floats above the video cells (the file list on the left stays visible): fits height by default; the toolbar has "Fit width" / "Fit height", a zoom slider (10%–200%) and 50% / 75% / 100% / 125% / 150% / 200% presets; Ctrl+wheel zooms around the mouse; drag the title bar (or the image area when not zoomed) to move the panel, drag the image to pan when zoomed; double-click toggles between 100% and fit height; Space or Esc closes it.
 - If the video directory is not writable, grid previews and thumbnails are stored under `gridcache` in the config folder instead — no administrator rights needed.
 
-## Layouts
+### Layouts
 
 Portrait-first arrangement: 3 portrait, 4 portrait, 5 portrait, 8 portrait, 4 landscape, 6 landscape (3×2), 9 landscape (3×3), 12 landscape (3×4), 4 portrait double-layer + 2 landscape, 2 portrait + 2 landscape.
 
+## Android
+
+A native Android multi-pane video player: up to 9 panes at once, each with its own ExoPlayer; supports WebDAV / SMB / HTTP(S) / m3u8 (HLS) / DASH / local files, speed, subtitles, audio tracks, aspect ratio, favorites and automatic preview thumbnails; splitters are draggable, layouts can be saved and restored automatically, and automatic layout is tuned for foldable phones (vivo X Fold 5 etc.).
+
+- App name: MVLC, package `com.fang.multiplay`, version 1.0.0 (versionCode 1)
+- Minimum Android 8.0 (API 26), target SDK 35 (Android 15)
+- APK: [MVLC-v1.0.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.0.0/MVLC-v1.0.0-android.apk) (~8.6 MB, signed)
+
+See **[android/README.en.md](android/README.en.md)** for the full feature list, usage, gestures, settings and known limitations.
+
+## Repository layout
+
+```
+MVLC\                      Repository root
+  MVLC.csproj              Windows desktop project
+  App.xaml(.cs)            Entry point: OLE init, Job Object, theme, config loading
+  MainWindow.xaml(.cs)     Main window: toolbar, layout grid, hotkeys, tray, boss key, global mute, context menus, always-on-top modes
+  Models\                  Layout definitions with 10 presets, media items
+  Mpv\                     mpv child process + named-pipe IPC client
+  Controls\                Video cell (MpvHost / VideoCellControl), file browser, playlist, layout preview, space preview panel (PreviewPanel)
+  Views\                   Settings window, floating action bar, floating title, zoom selection box, network location dialog, input dialog
+  Services\                Config, favorites, network locations (SMB/WebDAV), 3x3 grid preview (GridPreviewService), small thumbnails (PreviewService), password, theme, hotkeys, tray, drag & drop, logging
+  Themes\                  Controls.xaml (styles) + Dark.xaml / Light.xaml (palettes)
+  third_party\mpv\         mpv runtime (mpv.exe is not distributed with the source repo, see below)
+  CHANGELOG.md             Desktop version history (embedded in the app, shown in Settings → Version history)
+  build.ps1                Desktop release script
+  docs\images\             Screenshots
+  android\                 Full Android project (see android/README.en.md)
+    app\src\main\java\com\fang\multiplay\
+    app\src\test\          26 unit/smoke/feature/integration tests
+    app\build.gradle.kts
+    CHANGELOG.md           Android version history
+    README.md / README.en.md
+```
+
+> Desktop release output defaults to `..\EXE\v<version>\` next to the repository (not committed).
+
+## Build and release
+
+### Windows desktop
+
+Requires the .NET 8 SDK (Windows).
+
+> The source repository does not include `third_party\mpv\mpv.exe` (~120 MB, over GitHub's file size limit). Before building from source, download an mpv Windows build (e.g. [mpv-player-windows](https://github.com/zhongfly/mpv-winbuild/releases) or [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake/releases)) and put `mpv.exe` at `third_party\mpv\mpv.exe`; `mpv\fonts.conf` is already in the repository.
+
+```powershell
+# Development build (outputs to bin\Release\net8.0-windows)
+dotnet build MVLC.csproj -c Release
+
+# Release a version to ..\EXE\v<version> (version comes from Services\AppInfo.cs)
+powershell -ExecutionPolicy Bypass -File build.ps1
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.6 -Force
+```
+
+The release folder includes `mpv\mpv.exe`; the whole `v1.6` folder can be copied and run directly (the target machine needs the .NET 8 Desktop Runtime).
+
+Versioning rules: the version is maintained in the `Version` constant in `Services\AppInfo.cs`, starting at 1.0 and incremented by 0.1 for each change; each release adds a `## <version>` section at the top of `CHANGELOG.md`; releases go to `EXE\v<version>\` and older version folders are kept.
+
+### Android
+
+Requires JDK 17, Android SDK 35 (build-tools 35.0.0) and Gradle 8.9 (Android Gradle Plugin 8.7.3, Kotlin 2.0.21). Open the `android/` folder in Android Studio, or from the command line:
+
+```bash
+cd android
+gradle :app:assembleRelease      # outputs app/build/outputs/apk/release/app-release.apk
+gradle :app:testDebugUnitTest    # runs the 26 tests
+```
+
+Configure the SDK path through `ANDROID_HOME` or `android/local.properties` (not committed). The release build currently reuses `app/debug.keystore` for signing (personal installation only). See [android/README.en.md](android/README.en.md) for details.
+
 ## Credits
 
-- [mpv](https://github.com/mpv-player/mpv) (GPLv2+): video playback core, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- [mpv](https://github.com/mpv-player/mpv) (GPLv2+): desktop playback core, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- [AndroidX Media3 / ExoPlayer](https://github.com/androidx/media) (Apache-2.0): Android playback core
+- [smbj](https://github.com/hierynomus/smbj) (Apache-2.0), [OkHttp](https://square.github.io/okhttp/) (Apache-2.0): Android SMB / HTTP clients
 
 ## License
 
