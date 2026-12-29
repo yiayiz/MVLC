@@ -15,7 +15,7 @@ The two versions are independent: the desktop version runs one mpv process per c
 
 | Feature | Windows desktop v1.7 | Android v1.1.0 |
 | --- | --- | --- |
-| Simultaneous streams | Up to 12 cells (10 preset layouts) | Up to 9 panes (27 preset layouts + auto layout) |
+| Simultaneous streams | Up to 12 cells (11 preset layouts) | Up to 9 panes (27 preset layouts + auto layout) |
 | Playback core | mpv (separate process, hardware decoding) | Media3 / ExoPlayer (hardware decoding preferred) |
 | Auto layout | Manual layout selection | Scores arrangements by video aspect ratio and screen size |
 | Foldable support | — | Listens to FoldingFeature, re-lays out on fold/unfold |
@@ -137,7 +137,7 @@ MVLC\                      Repository root
   MVLC.csproj              Windows desktop project
   App.xaml(.cs)            Entry point: OLE init, Job Object, theme, config loading
   MainWindow.xaml(.cs)     Main window: toolbar, layout grid, hotkeys, tray, boss key, global mute, context menus, always-on-top modes
-  Models\                  Layout definitions with 10 presets, media items
+  Models\                  Layout definitions with 11 presets, media items
   Mpv\                     mpv child process + named-pipe IPC client
   Controls\                Video cell (MpvHost / VideoCellControl), file browser, playlist, layout preview, space preview panel (PreviewPanel), virtualizing thumbnail panel (VirtualizingWrapPanel)
   Views\                   Settings window, floating action bar, floating title, zoom selection box, network location dialog, input dialog

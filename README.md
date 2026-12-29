@@ -15,7 +15,7 @@
 
 | 功能 | Windows 桌面版 v1.7 | Android 版 v1.1.0 |
 | --- | --- | --- |
-| 同时播放路数 | 最多 12 格（10 种预置布局） | 最多 9 格（27 种预设布局 + 自动布局） |
+| 同时播放路数 | 最多 12 格（11 种预置布局） | 最多 9 格（27 种预设布局 + 自动布局） |
 | 播放内核 | mpv（独立进程，硬解） | Media3 / ExoPlayer（硬解优先） |
 | 自动布局 | 手动选布局 | 按视频横竖比例与屏幕尺寸自动评分选最优排布 |
 | 折叠屏适配 | — | 监听 FoldingFeature，展开/折叠自动重排 |
@@ -137,7 +137,7 @@ MVLC\                      仓库根目录
   MVLC.csproj              Windows 桌面版工程
   App.xaml(.cs)            启动入口：OLE 初始化、Job Object、主题、配置加载
   MainWindow.xaml(.cs)     主窗口：工具栏、布局网格、快捷键、托盘、老板键、全局静音、右键菜单、最前方式
-  Models\                  布局定义与 10 种预置布局、媒体条目
+  Models\                  布局定义与 11 种预置布局、媒体条目
   Mpv\                     mpv 子进程 + 命名管道 IPC 客户端
   Controls\                视频格子（MpvHost / VideoCellControl）、文件浏览器、播放列表、布局预览、空格预览面板（PreviewPanel）、虚拟化缩略图面板（VirtualizingWrapPanel）
   Views\                   设置窗口、悬浮操作栏、漂浮标题、框选放大选框、网络位置对话框、输入对话框
