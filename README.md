@@ -56,7 +56,7 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 
 ### 下载（绿色版）
 
-前往 [Releases](../../releases/latest) 下载 `MVLC-v1.6-win-x64.zip`：
+前往 [Releases](../../releases/tag/v1.6) 下载 `MVLC-v1.6-win-x64.zip`：
 
 1. 解压到任意文件夹。
 2. 双击 `MVLC.exe` 即可运行（目标机器需安装 [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)）。

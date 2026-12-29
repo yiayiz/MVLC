@@ -56,7 +56,7 @@ A Windows desktop multi-screen player: play multiple videos in one window, each 
 
 ### Download (portable)
 
-Go to [Releases](../../releases/latest) and download `MVLC-v1.6-win-x64.zip`:
+Go to [Releases](../../releases/tag/v1.6) and download `MVLC-v1.6-win-x64.zip`:
 
 1. Extract to any folder.
 2. Double-click `MVLC.exe` to run (the target machine needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)).
