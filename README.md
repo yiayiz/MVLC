@@ -6,14 +6,14 @@
 
 | 版本 | 技术栈 | 平台 | 源码位置 | 安装包 |
 | --- | --- | --- | --- | --- |
-| **Windows 桌面版 v1.8** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | 仓库根目录 | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
+| **Windows 桌面版 v1.9** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | 仓库根目录 | [MVLC-v1.9-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.9/MVLC-v1.9-win-x64.zip) |
 | **Android 版 v1.1.0** | Kotlin + Media3 / ExoPlayer 1.5.1 | Android 8.0+（API 26） | [`android/`](android/) | [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) |
 
 两个版本各自独立：桌面版每格一个 mpv 进程，适合大屏监控/多路同看；Android 版原生 ExoPlayer 多窗格，针对折叠屏和触屏手势做了适配。详细说明见 [Windows 桌面版](#windows-桌面版) 与 [Android 版说明](android/README.md)。
 
 ## 功能对比
 
-| 功能 | Windows 桌面版 v1.8 | Android 版 v1.1.0 |
+| 功能 | Windows 桌面版 v1.9 | Android 版 v1.1.0 |
 | --- | --- | --- |
 | 同时播放路数 | 最多 12 格（11 种预置布局） | 最多 9 格（27 种预设布局 + 自动布局） |
 | 播放内核 | mpv（独立进程，硬解） | Media3 / ExoPlayer（硬解优先） |
@@ -40,7 +40,7 @@
 | 局部放大 | Ctrl+左键框选放大、拖动平移、Ctrl+右键还原 | — |
 | 拖放 / 格子间拖动 | 支持（Ctrl 复制） | 窗格菜单交换窗格 |
 | 最前端方式 | 不使用 / 总在最前端 / 播放时 / 全屏时 | — |
-| 老板键 / 关闭行为 | Ctrl+L 静音暂停并缩到托盘；关闭按钮可设 最小化到任务栏（默认）/ 最小化到托盘 / 直接退出 | — |
+| 老板键 / 关闭行为 | Ctrl+L 静音暂停并缩到托盘；关闭按钮可设 最小化到任务栏（默认）/ 最小化到托盘 / 直接退出（托盘图标不可用时自动改为最小化到任务栏） | — |
 | 启动密码 | 支持 | 应用锁（4 位 PIN，可设锁定时长） |
 | 深色 / 浅色皮肤 | 支持 | 深色 / 浅色 / 跟随系统 |
 | 多实例 | 支持（Ctrl+N，配置共享） | — |
@@ -60,7 +60,7 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 
 ### 下载（绿色版）
 
-前往 [Releases](../../releases/tag/v1.8) 下载 `MVLC-v1.8-win-x64.zip`：
+前往 [Releases](../../releases/tag/v1.9) 下载 `MVLC-v1.9-win-x64.zip`：
 
 1. 解压到任意文件夹。
 2. 双击 `MVLC.exe` 即可运行（目标机器需安装 [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)）。
@@ -157,7 +157,8 @@ Android 原生多窗格视频播放器：一屏最多 9 个窗格同时播放，
 | [v1.5](https://github.com/yiayiz/MVLC/releases/tag/v1.5) | 九宫格写入失败时改用程序缓存目录；空格预览面板重做（缩放、拖动、快捷比例）；空格键行为修正；F3 / F4 修复 | [MVLC-v1.5-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.5/MVLC-v1.5-win-x64.zip) |
 | [v1.6](https://github.com/yiayiz/MVLC/releases/tag/v1.6) | 悬浮操作栏精简到 48px；关闭到托盘；GB18030 字幕乱码修复；竖屏视频缩略图完整显示 | [MVLC-v1.6-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.6/MVLC-v1.6-win-x64.zip) |
 | [v1.7](https://github.com/yiayiz/MVLC/releases/tag/v1.7) | 文件浏览器大目录优化：后台加载、缩略图批量解析、列表虚拟化，SMB / 本地 500+ 文件不卡顿 | [MVLC-v1.7-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.7/MVLC-v1.7-win-x64.zip) |
-| [v1.8](https://github.com/yiayiz/MVLC/releases/tag/v1.8)（最新） | 多路播放性能优化（独立显卡渲染、缓存收紧、解码线程限制、界面轮询优化）；关闭按钮行为可选（最小化到任务栏 / 托盘 / 退出）；退出时清理全部 mpv 进程；新增 T 关闭当前视频；修复网络位置列表刷新 | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
+| [v1.8](https://github.com/yiayiz/MVLC/releases/tag/v1.8) | 多路播放性能优化（独立显卡渲染、缓存收紧、解码线程限制、界面轮询优化）；关闭按钮行为可选（最小化到任务栏 / 托盘 / 退出）；退出时清理全部 mpv 进程；新增 T 关闭当前视频；修复网络位置列表刷新 | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
+| [v1.9](https://github.com/yiayiz/MVLC/releases/tag/v1.9)（最新） | 修复：关闭按钮设为最小化到托盘 / 老板键在无法显示托盘图标的环境（如低完整性级别运行）下窗口消失、托盘无图标且无法恢复，现在自动改为最小化到任务栏；最小化到任务栏后老板键可恢复窗口 | [MVLC-v1.9-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.9/MVLC-v1.9-win-x64.zip) |
 
 > v1.0–v1.5 的源码未纳入仓库提交历史（历史从 v1.6 开始），Releases 中提供对应版本的 Windows 可执行文件。
 
@@ -209,10 +210,10 @@ dotnet build MVLC.csproj -c Release
 
 # 发布某个版本到 ..\EXE\v<版本>（版本号取自 Services\AppInfo.cs）
 powershell -ExecutionPolicy Bypass -File build.ps1
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.8 -Force
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.9 -Force
 ```
 
-发布目录自带 `mpv\mpv.exe`，整个 `v1.8` 文件夹可直接拷贝运行（目标机器需安装 .NET 8 Desktop Runtime）。
+发布目录自带 `mpv\mpv.exe`，整个 `v1.9` 文件夹可直接拷贝运行（目标机器需安装 .NET 8 Desktop Runtime）。
 
 版本规则：版本号在 `Services/AppInfo.cs` 的 `Version` 常量中维护，从 1.0 开始，每次改动 +0.1；每次发版在 `CHANGELOG.md` 顶部新增 `## 版本号` 段落；发布到 `EXE\v<版本>\`，旧版本目录保留不覆盖。
 

@@ -6,14 +6,14 @@ A multi-screen video player that plays several videos on one screen at once, ava
 
 | Version | Tech stack | Platform | Source | Installer |
 | --- | --- | --- | --- | --- |
-| **Windows desktop v1.8** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | Repository root | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
+| **Windows desktop v1.9** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | Repository root | [MVLC-v1.9-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.9/MVLC-v1.9-win-x64.zip) |
 | **Android v1.1.0** | Kotlin + Media3 / ExoPlayer 1.5.1 | Android 8.0+ (API 26) | [`android/`](android/) | [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) |
 
 The two versions are independent: the desktop version runs one mpv process per cell and suits large-screen monitoring and multi-stream viewing; the Android version uses native ExoPlayer panes with foldable-screen support and touch gestures. See [Windows desktop](#windows-desktop) below and the [Android README](android/README.en.md) for details.
 
 ## Feature comparison
 
-| Feature | Windows desktop v1.8 | Android v1.1.0 |
+| Feature | Windows desktop v1.9 | Android v1.1.0 |
 | --- | --- | --- |
 | Simultaneous streams | Up to 12 cells (11 preset layouts) | Up to 9 panes (27 preset layouts + auto layout) |
 | Playback core | mpv (separate process, hardware decoding) | Media3 / ExoPlayer (hardware decoding preferred) |
@@ -40,7 +40,7 @@ The two versions are independent: the desktop version runs one mpv process per c
 | Region zoom | Ctrl+left-drag to zoom, drag to pan, Ctrl+right-click to reset | — |
 | Drag & drop / drag between cells | Supported (Ctrl to copy) | Pane menu swap panes |
 | Always-on-top modes | Off / always / while playing / fullscreen | — |
-| Boss key / close behavior | Ctrl+L mutes, pauses and minimizes to tray; close button can minimize to taskbar (default), minimize to tray, or exit | — |
+| Boss key / close behavior | Ctrl+L mutes, pauses and minimizes to tray; close button can minimize to taskbar (default), minimize to tray, or exit (falls back to minimizing to the taskbar when the tray icon cannot be registered) | — |
 | Startup password | Supported | App lock (4-digit PIN, configurable lock timeout) |
 | Dark / light skins | Supported | Dark / light / follow system |
 | Multiple instances | Supported (Ctrl+N, shared config) | — |
@@ -60,7 +60,7 @@ A Windows desktop multi-screen player: play multiple videos in one window, each 
 
 ### Download (portable)
 
-Go to [Releases](../../releases/tag/v1.8) and download `MVLC-v1.8-win-x64.zip`:
+Go to [Releases](../../releases/tag/v1.9) and download `MVLC-v1.9-win-x64.zip`:
 
 1. Extract to any folder.
 2. Double-click `MVLC.exe` to run (the target machine needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)).
@@ -157,7 +157,8 @@ Full release notes are in [CHANGELOG.md](CHANGELOG.md); every installer is on th
 | [v1.5](https://github.com/yiayiz/MVLC/releases/tag/v1.5) | Grid previews fall back to the app cache folder when the video folder is not writable; reworked space preview panel (zoom, pan, quick ratios); fixed space-key behavior; F3 / F4 fix | [MVLC-v1.5-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.5/MVLC-v1.5-win-x64.zip) |
 | [v1.6](https://github.com/yiayiz/MVLC/releases/tag/v1.6) | Slimmer floating overlay (48px); close to tray; GB18030 subtitle mojibake fix; full thumbnails for portrait videos | [MVLC-v1.6-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.6/MVLC-v1.6-win-x64.zip) |
 | [v1.7](https://github.com/yiayiz/MVLC/releases/tag/v1.7) | File browser optimization for large folders: background loading, batched thumbnail parsing, list virtualization — SMB / local folders with 500+ files stay smooth | [MVLC-v1.7-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.7/MVLC-v1.7-win-x64.zip) |
-| [v1.8](https://github.com/yiayiz/MVLC/releases/tag/v1.8) (latest) | Multi-stream performance overhaul (discrete GPU rendering, smaller caches, decode-thread limits, UI polling optimization); configurable close-button action (minimize to taskbar / tray / exit); all mpv processes cleaned up on exit; new T hotkey to close the current video; fixed network location list refresh | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
+| [v1.8](https://github.com/yiayiz/MVLC/releases/tag/v1.8) | Multi-stream performance overhaul (discrete GPU rendering, smaller caches, decode-thread limits, UI polling optimization); configurable close-button action (minimize to taskbar / tray / exit); all mpv processes cleaned up on exit; new T hotkey to close the current video; fixed network location list refresh | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
+| [v1.9](https://github.com/yiayiz/MVLC/releases/tag/v1.9) (latest) | Fixed: with close-to-tray / boss key, when the tray icon cannot be registered (e.g. running at low integrity level) the window disappeared with no tray icon and could not be restored; now falls back to minimizing to the taskbar; boss key restores from taskbar minimize | [MVLC-v1.9-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.9/MVLC-v1.9-win-x64.zip) |
 
 > Source code for v1.0–v1.5 is not in the repository history (history starts at v1.6); the Windows executables for those versions are available in Releases.
 
@@ -209,10 +210,10 @@ dotnet build MVLC.csproj -c Release
 
 # Release a version to ..\EXE\v<version> (version comes from Services\AppInfo.cs)
 powershell -ExecutionPolicy Bypass -File build.ps1
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.8 -Force
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.9 -Force
 ```
 
-The release folder includes `mpv\mpv.exe`; the whole `v1.8` folder can be copied and run directly (the target machine needs the .NET 8 Desktop Runtime).
+The release folder includes `mpv\mpv.exe`; the whole `v1.9` folder can be copied and run directly (the target machine needs the .NET 8 Desktop Runtime).
 
 Versioning rules: the version is maintained in the `Version` constant in `Services\AppInfo.cs`, starting at 1.0 and incremented by 0.1 for each change; each release adds a `## <version>` section at the top of `CHANGELOG.md`; releases go to `EXE\v<version>\` and older version folders are kept.
 

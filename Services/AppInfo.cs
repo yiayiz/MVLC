@@ -3,7 +3,7 @@ namespace Mvlc.Services;
 public static class AppInfo
 {
     public const string AppName = "MVLC";
-    public const string Version = "1.8";
+    public const string Version = "1.9";
     public const string WindowTitle = "MVLC";
 
     private static string? _configDir;

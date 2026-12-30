@@ -200,6 +200,7 @@ public partial class MainWindow : Window
     private void ToggleBossKey()
     {
         if (_inTray) RestoreFromTray();
+        else if (_minimizedPaused) { WindowState = WindowState.Normal; Activate(); }
         else MinimizeToTray();
     }
 
@@ -207,6 +208,12 @@ public partial class MainWindow : Window
     private void MinimizeToTray(bool fromClose = false)
     {
         if (_inTray) return;
+        if (!TrayService.IsTrayAvailable())
+        {
+            Log.Warn("托盘图标不可用（进程可能以低完整性级别运行），改为最小化到任务栏");
+            MinimizeToTaskbarOnClose();
+            return;
+        }
         _inTray = true;
         _trayState.Clear();
         foreach (var c in _cells)
