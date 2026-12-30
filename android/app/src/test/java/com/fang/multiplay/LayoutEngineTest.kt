@@ -21,7 +21,7 @@ class LayoutEngineTest {
 
     @Test
     fun threeLandscapeOnUnfolded() {
-        // vivo X Fold 5 inner screen landscape: 2480 x 2200
+        // foldable inner screen landscape: 2480 x 2200
         val w = 2480f
         val h = 2200f
         val tree = LayoutEngine.auto(ids(3), aspects(landscape, landscape, landscape), w, h, divider)

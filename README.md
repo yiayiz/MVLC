@@ -129,17 +129,44 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 - **日志**：默认不再为每路 mpv 写 debug 日志文件（原先多路持续写盘）；排查问题时设环境变量 `MVLC_MPV_LOG=1` 开启。
 - **界面轮询**：手势 / 悬停检测改用缓存的格子屏幕矩形，降低刷新频率，进度条改用 RenderTransform，只把需要的 mpv 属性变化派发到 UI 线程，拖放目标检测在 mpv 子窗口就绪后停止。
 - **进程清理**：关闭格子 / 切换布局 / 退出时 mpv 在后台退出（超时强杀），退出时强制结束所有 mpv 子进程；程序崩溃或被结束时由 Job Object 自动结束。
-- 12 路 1080p 实测（i5-13500H + RTX 4050 笔记本）：单核 CPU 占用 316% → 145%，总内存 4.2 GB → 2.2 GB，GPU 从核显（3D 约 80%）转到独显（约 26%），界面响应延迟平均 7.2ms → 2.9ms。
+- 12 路 1080p 实测：单核 CPU 占用 316% → 145%，总内存 4.2 GB → 2.2 GB，GPU 从核显（3D 约 80%）转到独显（约 26%），界面响应延迟平均 7.2ms → 2.9ms。
 
 ## Android 版
 
-Android 原生多窗格视频播放器：一屏最多 9 个窗格同时播放，每格独立 ExoPlayer；支持 WebDAV / SMB / HTTP(S) / m3u8(HLS) / DASH / 本地文件，倍速、字幕、音轨、画面比例、收藏分组、缩略图墙、播放列表、截图、画中画、应用锁、深色/浅色主题，分隔条可拖拽，布局可保存并自动恢复，针对折叠屏（vivo X Fold 5 等）做了自动布局适配。
+Android 原生多窗格视频播放器：一屏最多 9 个窗格同时播放，每格独立 ExoPlayer；支持 WebDAV / SMB / HTTP(S) / m3u8(HLS) / DASH / 本地文件，倍速、字幕、音轨、画面比例、收藏分组、缩略图墙、播放列表、截图、画中画、应用锁、深色/浅色主题，分隔条可拖拽，布局可保存并自动恢复，针对折叠屏做了自动布局适配。
 
 - 应用名：MVLC，包名 `com.fang.multiplay`，版本 1.1.0（versionCode 2）
 - 最低 Android 8.0（API 26），目标 SDK 35（Android 15）
 - 安装包：[MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk)（约 8.6 MB，已签名）
 
 完整功能、使用说明、手势、设置与已知限制见 **[android/README.md](android/README.md)**。
+
+## 版本历史
+
+完整更新说明见 [CHANGELOG.md](CHANGELOG.md)；每个版本的安装包都在 [Releases](../../releases) 页面，下面按版本顺序（从旧到新）列出：
+
+### Windows 桌面版
+
+| 版本 | 主要更新 | 下载 |
+| --- | --- | --- |
+| [v1.0](https://github.com/yiayiz/MVLC/releases/tag/v1.0) | 首个版本：9 种预置布局、每格独立 mpv 进程、拖放、每格播放列表、倍速热键、全局快捷键、文件浏览器、收藏夹、启动密码、多实例、深色 / 浅色皮肤 | [MVLC-v1.0-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.0/MVLC-v1.0-win-x64.zip) |
+| [v1.1](https://github.com/yiayiz/MVLC/releases/tag/v1.1) | 快捷键作用于鼠标所在格子；播放结束循环 / 重播；窄格子操作栏自适应；新增 9 / 12 横屏布局；局部放大；每格右键菜单；最前端方式；SMB / WebDAV 网络位置；列表 / 缩略图视图；收藏夹分组 | [MVLC-v1.1-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.1/MVLC-v1.1-win-x64.zip) |
+| [v1.2](https://github.com/yiayiz/MVLC/releases/tag/v1.2) | 修复部分电脑禁止写入系统临时目录导致缩略图生成失败 | [MVLC-v1.2-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.2/MVLC-v1.2-win-x64.zip) |
+| [v1.3](https://github.com/yiayiz/MVLC/releases/tag/v1.3) | 修复右键菜单 / 双击暂停 / 滚轮调音量失效；SMB 服务器根目录自动枚举共享；单屏布局；格子间拖动（Ctrl 复制）；收藏夹拖放；播放次数统计；预览图；操作栏自动隐藏 | [MVLC-v1.3-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.3/MVLC-v1.3-win-x64.zip) |
+| [v1.4](https://github.com/yiayiz/MVLC/releases/tag/v1.4) | 预览 / 缩略图体系重做（`_previewimg` 九宫格大图 + `.mini.jpg` 小图 + `index.json`）；空格预览面板；设置 → 插件页（ffmpeg 路径、截图比例） | [MVLC-v1.4-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.4/MVLC-v1.4-win-x64.zip) |
+| [v1.5](https://github.com/yiayiz/MVLC/releases/tag/v1.5) | 九宫格写入失败时改用程序缓存目录；空格预览面板重做（缩放、拖动、快捷比例）；空格键行为修正；F3 / F4 修复 | [MVLC-v1.5-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.5/MVLC-v1.5-win-x64.zip) |
+| [v1.6](https://github.com/yiayiz/MVLC/releases/tag/v1.6) | 悬浮操作栏精简到 48px；关闭到托盘；GB18030 字幕乱码修复；竖屏视频缩略图完整显示 | [MVLC-v1.6-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.6/MVLC-v1.6-win-x64.zip) |
+| [v1.7](https://github.com/yiayiz/MVLC/releases/tag/v1.7) | 文件浏览器大目录优化：后台加载、缩略图批量解析、列表虚拟化，SMB / 本地 500+ 文件不卡顿 | [MVLC-v1.7-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.7/MVLC-v1.7-win-x64.zip) |
+| [v1.8](https://github.com/yiayiz/MVLC/releases/tag/v1.8)（最新） | 多路播放性能优化（独立显卡渲染、缓存收紧、解码线程限制、界面轮询优化）；关闭按钮行为可选（最小化到任务栏 / 托盘 / 退出）；退出时清理全部 mpv 进程；新增 T 关闭当前视频；修复网络位置列表刷新 | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
+
+> v1.0–v1.5 的源码未纳入仓库提交历史（历史从 v1.6 开始），Releases 中提供对应版本的 Windows 可执行文件。
+
+### Android 版
+
+| 版本 | 主要更新 | 下载 |
+| --- | --- | --- |
+| [Android v1.0.0](https://github.com/yiayiz/MVLC/releases/tag/android-v1.0.0) | 首个版本：最多 9 窗格、自动布局（27 种预设布局）、折叠屏适配、手势、声音模式、WebDAV / SMB / HLS / DASH 播放源、收藏、记忆进度 | [MVLC-v1.0.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.0.0/MVLC-v1.0.0-android.apk) |
+| [Android v1.1.0](https://github.com/yiayiz/MVLC/releases/tag/android-v1.1.0)（最新） | 缩略图墙、大目录优化、排序与搜索、播放列表、收藏夹分组、截图、字幕增强、深色 / 浅色主题、应用锁、画中画、音频焦点 | [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) |
 
 ## 目录结构
 

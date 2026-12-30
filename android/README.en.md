@@ -2,7 +2,7 @@
 
 **English** | [中文](README.md)
 
-A native Android multi-pane video player: play several videos on one screen at once. Supports WebDAV / SMB / HTTP(S) / m3u8 (HLS) / DASH / local files, playback speed, subtitles, audio tracks, aspect ratio, favorite groups, a thumbnail wall, playlists, screenshots, picture-in-picture, app lock and dark/light themes. Splitters are draggable, layouts can be saved and restored automatically, and automatic layout is tuned for foldable phones (vivo X Fold 5 etc.).
+A native Android multi-pane video player: play several videos on one screen at once. Supports WebDAV / SMB / HTTP(S) / m3u8 (HLS) / DASH / local files, playback speed, subtitles, audio tracks, aspect ratio, favorite groups, a thumbnail wall, playlists, screenshots, picture-in-picture, app lock and dark/light themes. Splitters are draggable, layouts can be saved and restored automatically, and automatic layout is tuned for foldable phones.
 
 > The Windows desktop version (C# / .NET 8 / WPF + mpv) lives at the repository root; see the [root README](../README.en.md) for an overview of both versions.
 
@@ -18,7 +18,7 @@ A native Android multi-pane video player: play several videos on one screen at o
 - Up to 9 panes playing at once, each independent: play/pause, seek bar, speed (0.25x–4x), mute, aspect ratio (fit/fill/stretch), audio track / subtitle switching, favorite, maximize, close, retry.
 - **End of playback**: the control bar pops up with "Playback finished · tap play to replay"; tap play or double-tap the pane to restart from the beginning. "Loop" can be enabled in "More".
 - **Automatic layout**: picks the arrangement with the highest coverage based on each video's actual aspect ratio (16:9 / 9:16 etc.) and the current screen size. For example:
-  - Unfolded screen (vivo X Fold 5 inner screen 2480×2200): three 16:9 videos → 2 on top, 1 below (the bottom video spans the full row, 94% coverage); two 9:16 videos → side by side (97%); six 16:9 videos → 2 columns × 3 rows (92%).
+  - Unfolded screen (inner screen 2480×2200): three 16:9 videos → 2 on top, 1 below (the bottom video spans the full row, 94% coverage); two 9:16 videos → side by side (97%); six 16:9 videos → 2 columns × 3 rows (92%).
   - Folded screen (outer screen 1216×2640): two 16:9 videos → stacked; three 9:16 videos → 2 on top, 1 below.
 - **Preset layouts** (27 presets, listed by pane count): single pane, left/right and top/bottom 2-way split, three columns/rows, 1 top + 2 bottom, 2 top + 1 bottom, 1 left + 2 right, 2 left + 1 right, 2×2 grid, 1 large + 3 small, 1 top + 3 bottom, 3 top + 1 bottom, 1 left + 3 right, 3 left + 1 right, 2 top + 3 bottom, 3 top + 2 bottom, 2 left + 3 right, 3 left + 2 right, 1 large + 4 small, 2 columns × 3 rows, 3 columns × 2 rows, 1 large + 5 small, 2 columns × 4 rows, 4 columns × 2 rows, 3×3 grid, 1 large + 8 small (plus "Auto layout").
 - **Draggable splitters**: drag any splitter to resize adjacent panes; double-tap a splitter to split that area evenly.
@@ -92,7 +92,7 @@ A native Android multi-pane video player: play several videos on one screen at o
 
 1. Download `MVLC-v1.1.0-android.apk` from [Releases](https://github.com/yiayiz/MVLC/releases) (or build it yourself, see "Build" below).
 2. Copy the APK to the phone (WeChat/QQ file transfer, USB cable, or LAN download).
-3. Tap the APK in the file manager to install; the first time you will be asked to allow installing from unknown sources (vivo may show a risk warning — choose "Continue installation").
+3. Tap the APK in the file manager to install; the first time you will be asked to allow installing from unknown sources (some devices may show a risk warning — choose "Continue installation").
 4. Open "MVLC"; the first time you enter "Local" it asks for media permission — allow it to see local videos.
 
 ## Usage
@@ -152,7 +152,7 @@ The release build in `app/build.gradle.kts` currently reuses `app/debug.keystore
 
 - WebDAV supports Basic auth only (no Digest); tick "ignore certificate" for self-signed HTTPS.
 - SMB requires the share name (smbj does not enumerate shares); default port 445.
-- The number of simultaneous decoders is limited by the phone's hardware decoders (vivo X Fold 5 typically decodes 4–6 1080p streams at once; beyond that some panes may report a decoding error — close some panes or lower the bitrate).
+- The number of simultaneous decoders is limited by the phone's hardware decoders (a foldable phone typically decodes 4–6 1080p streams at once; beyond that some panes may report a decoding error — close some panes or lower the bitrate).
 - Remote video thumbnails are generated on demand; HLS / DASH streams do not get thumbnails (the first frame is captured after playback starts).
 - Background play has no foreground-service notification, so some systems with strict battery policies may pause it after a while.
 - Casting (DLNA/Chromecast) and stream recording are not implemented.

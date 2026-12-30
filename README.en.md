@@ -129,17 +129,44 @@ Single, then portrait-first arrangement: 3 portrait, 4 portrait, 5 portrait, 8 p
 - **Logging**: per-mpv debug log files are no longer written by default (they were a constant disk write with many streams); set the environment variable `MVLC_MPV_LOG=1` when diagnosing.
 - **UI polling**: gesture/hover detection uses cached cell screen rects, lower refresh rates, a RenderTransform progress bar, filtered mpv property dispatch to the UI thread, and drop-target polling stops once the mpv child window is ready.
 - **Process cleanup**: closing a cell / switching layouts / exiting lets mpv quit in the background (killed on timeout) and force-terminates all mpv children on exit; if MVLC crashes or is killed, the Job Object closes them automatically.
-- 12 × 1080p measured on an i5-13500H + RTX 4050 laptop: single-core CPU 316% → 145%, total memory 4.2 GB → 2.2 GB, GPU moved from integrated (3D ~80%) to discrete (~26%), average UI response latency 7.2 ms → 2.9 ms.
+- 12 × 1080p measured: single-core CPU 316% → 145%, total memory 4.2 GB → 2.2 GB, GPU moved from integrated (3D ~80%) to discrete (~26%), average UI response latency 7.2 ms → 2.9 ms.
 
 ## Android
 
-A native Android multi-pane video player: up to 9 panes at once, each with its own ExoPlayer; supports WebDAV / SMB / HTTP(S) / m3u8 (HLS) / DASH / local files, speed, subtitles, audio tracks, aspect ratio, favorite groups, thumbnail wall, playlist, screenshot, picture-in-picture, app lock and dark/light themes; splitters are draggable, layouts can be saved and restored automatically, and automatic layout is tuned for foldable phones (vivo X Fold 5 etc.).
+A native Android multi-pane video player: up to 9 panes at once, each with its own ExoPlayer; supports WebDAV / SMB / HTTP(S) / m3u8 (HLS) / DASH / local files, speed, subtitles, audio tracks, aspect ratio, favorite groups, thumbnail wall, playlist, screenshot, picture-in-picture, app lock and dark/light themes; splitters are draggable, layouts can be saved and restored automatically, and automatic layout is tuned for foldable phones.
 
 - App name: MVLC, package `com.fang.multiplay`, version 1.1.0 (versionCode 2)
 - Minimum Android 8.0 (API 26), target SDK 35 (Android 15)
 - APK: [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) (~8.6 MB, signed)
 
 See **[android/README.en.md](android/README.en.md)** for the full feature list, usage, gestures, settings and known limitations.
+
+## Version history
+
+Full release notes are in [CHANGELOG.md](CHANGELOG.md); every installer is on the [Releases](../../releases) page. Versions are listed below in order (oldest to newest):
+
+### Windows desktop
+
+| Version | Highlights | Download |
+| --- | --- | --- |
+| [v1.0](https://github.com/yiayiz/MVLC/releases/tag/v1.0) | First release: 9 preset layouts, one mpv process per cell, drag & drop, per-cell playlists, speed hotkeys, global hotkeys, file browser, favorites, startup password, multiple instances, dark / light skins | [MVLC-v1.0-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.0/MVLC-v1.0-win-x64.zip) |
+| [v1.1](https://github.com/yiayiz/MVLC/releases/tag/v1.1) | Hotkeys apply to the cell under the mouse; loop / replay when playback ends; adaptive overlay for narrow cells; new 9 / 12 landscape layouts; zoom region; per-cell context menu; always-on-top modes; SMB / WebDAV network locations; list / thumbnail views; favorite groups | [MVLC-v1.1-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.1/MVLC-v1.1-win-x64.zip) |
+| [v1.2](https://github.com/yiayiz/MVLC/releases/tag/v1.2) | Fixed thumbnail generation failing on machines where the system temp folder is not writable | [MVLC-v1.2-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.2/MVLC-v1.2-win-x64.zip) |
+| [v1.3](https://github.com/yiayiz/MVLC/releases/tag/v1.3) | Fixed context menu / double-click pause / wheel volume; SMB server-root share enumeration; single-screen layout; drag videos between cells (Ctrl copies); drag to favorites; play-count stats; preview thumbnails; auto-hiding overlay | [MVLC-v1.3-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.3/MVLC-v1.3-win-x64.zip) |
+| [v1.4](https://github.com/yiayiz/MVLC/releases/tag/v1.4) | Reworked preview / thumbnail system (`_previewimg` 3×3 grid image + `.mini.jpg` + `index.json`); space preview panel; Settings → Plugins page (ffmpeg path, capture ratio) | [MVLC-v1.4-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.4/MVLC-v1.4-win-x64.zip) |
+| [v1.5](https://github.com/yiayiz/MVLC/releases/tag/v1.5) | Grid previews fall back to the app cache folder when the video folder is not writable; reworked space preview panel (zoom, pan, quick ratios); fixed space-key behavior; F3 / F4 fix | [MVLC-v1.5-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.5/MVLC-v1.5-win-x64.zip) |
+| [v1.6](https://github.com/yiayiz/MVLC/releases/tag/v1.6) | Slimmer floating overlay (48px); close to tray; GB18030 subtitle mojibake fix; full thumbnails for portrait videos | [MVLC-v1.6-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.6/MVLC-v1.6-win-x64.zip) |
+| [v1.7](https://github.com/yiayiz/MVLC/releases/tag/v1.7) | File browser optimization for large folders: background loading, batched thumbnail parsing, list virtualization — SMB / local folders with 500+ files stay smooth | [MVLC-v1.7-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.7/MVLC-v1.7-win-x64.zip) |
+| [v1.8](https://github.com/yiayiz/MVLC/releases/tag/v1.8) (latest) | Multi-stream performance overhaul (discrete GPU rendering, smaller caches, decode-thread limits, UI polling optimization); configurable close-button action (minimize to taskbar / tray / exit); all mpv processes cleaned up on exit; new T hotkey to close the current video; fixed network location list refresh | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
+
+> Source code for v1.0–v1.5 is not in the repository history (history starts at v1.6); the Windows executables for those versions are available in Releases.
+
+### Android
+
+| Version | Highlights | Download |
+| --- | --- | --- |
+| [Android v1.0.0](https://github.com/yiayiz/MVLC/releases/tag/android-v1.0.0) | First release: up to 9 panes, automatic layout (27 preset layouts), foldable-screen support, gestures, sound modes, WebDAV / SMB / HLS / DASH sources, favorites, resume playback | [MVLC-v1.0.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.0.0/MVLC-v1.0.0-android.apk) |
+| [Android v1.1.0](https://github.com/yiayiz/MVLC/releases/tag/android-v1.1.0) (latest) | Thumbnail wall, large-folder optimization, sort & search, playlist, favorite groups, screenshot, subtitle enhancements, dark / light themes, app lock, picture-in-picture, audio focus | [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) |
 
 ## Repository layout
 
