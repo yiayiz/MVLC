@@ -32,7 +32,9 @@ public partial class MainWindow : Window
     private readonly TrayService _tray = new();
     private bool _exiting;
     private bool _inTray;
+    private bool _minimizedPaused;
     private readonly Dictionary<VideoCellControl, (bool wasPlaying, bool muted, int volume)> _trayState = new();
+    private readonly Dictionary<VideoCellControl, (bool wasPlaying, bool muted, int volume)> _minimizeState = new();
     private readonly Dictionary<VideoCellControl, (bool muted, int volume)> _globalMuteState = new();
     private bool _globalMuted;
 
@@ -73,17 +75,60 @@ public partial class MainWindow : Window
         _tray.ShowRequested += RestoreFromTray;
         _tray.ExitRequested += ExitFromTray;
 
-        LocationChanged += (_, _) => UpdateAllOverlayBounds();
-        SizeChanged += (_, _) => { UpdateAllOverlayBounds(); RefreshPreviewPanelBounds(); };
-        StateChanged += (_, _) => UpdateAllOverlayBounds();
+        DpiChanged += (_, _) => OnWindowMovedOrResized();
+        LocationChanged += (_, _) => OnWindowMovedOrResized();
+        SizeChanged += (_, _) => { OnWindowMovedOrResized(); RefreshPreviewPanelBounds(); };
+        StateChanged += (_, _) =>
+        {
+            OnWindowMovedOrResized();
+            if (WindowState != WindowState.Minimized && _minimizedPaused) RestoreAfterTaskbarMinimize();
+        };
 
         ApplyWindowPlacement();
         Loaded += MainWindow_Loaded;
     }
 
-    private void UpdateAllOverlayBounds()
+    private void OnWindowMovedOrResized()
     {
-        foreach (var c in _cells) c.UpdateOverlayBounds();
+        foreach (var c in _cells)
+        {
+            c.RefreshScreenRect();
+            c.UpdateOverlayBounds();
+        }
+    }
+
+    /// <summary>关闭到任务栏：暂停并静音所有视频，窗口最小化（任务栏按钮保留）。</summary>
+    private void MinimizeToTaskbarOnClose()
+    {
+        if (!_minimizedPaused)
+        {
+            _minimizedPaused = true;
+            _minimizeState.Clear();
+            foreach (var c in _cells)
+            {
+                if (!c.HasMedia) continue;
+                bool wasPlaying = c.State == "Playing";
+                _minimizeState[c] = (wasPlaying, c.IsMuted, c.Volume);
+                c.SetMuted(true);
+                if (wasPlaying) c.SetPaused(true);
+            }
+        }
+        WindowState = WindowState.Minimized;
+    }
+
+    private void RestoreAfterTaskbarMinimize()
+    {
+        if (!_minimizedPaused) return;
+        _minimizedPaused = false;
+        foreach (var kv in _minimizeState)
+        {
+            var c = kv.Key;
+            var st = kv.Value;
+            c.SetMuted(st.muted);
+            c.SetVolume(st.volume);
+            if (st.wasPlaying) c.SetPaused(false);
+        }
+        _minimizeState.Clear();
     }
 
     // ================= 启动 =================
@@ -201,7 +246,7 @@ public partial class MainWindow : Window
             if (st.wasPlaying) c.SetPaused(false);
         }
         _trayState.Clear();
-        UpdateAllOverlayBounds();
+        OnWindowMovedOrResized();
         ApplyTopmost();
     }
 
@@ -326,6 +371,7 @@ public partial class MainWindow : Window
     public void ApplyLayout(LayoutDefinition def)
     {
         _layout = def;
+        RuntimeTuning.VisibleCellCount = Math.Max(1, def.CellCount);
         LayoutNameText.Text = def.Name;
         SettingsService.Current.LayoutId = def.Id;
         SettingsService.Save();
@@ -376,7 +422,7 @@ public partial class MainWindow : Window
             UpdateStatus();
         }
         ApplyTopmost();
-        Dispatcher.BeginInvoke(new Action(RefreshPreviewPanelBounds), DispatcherPriority.Loaded);
+        Dispatcher.BeginInvoke(new Action(() => { OnWindowMovedOrResized(); RefreshPreviewPanelBounds(); }), DispatcherPriority.Loaded);
     }
 
     private void CreateCell(int index)
@@ -453,6 +499,7 @@ public partial class MainWindow : Window
                 c.Visibility = Visibility.Collapsed;
             }
         }
+        Dispatcher.BeginInvoke(new Action(OnWindowMovedOrResized), DispatcherPriority.Loaded);
     }
 
     private void RestoreLayoutPositions()
@@ -474,6 +521,7 @@ public partial class MainWindow : Window
                 c.Visibility = Visibility.Collapsed;
             }
         }
+        Dispatcher.BeginInvoke(new Action(OnWindowMovedOrResized), DispatcherPriority.Loaded);
     }
 
     // ================= 格子事件 =================
@@ -723,7 +771,7 @@ public partial class MainWindow : Window
         menu.Items.Add(favFolder);
         Sep();
         Add("清空播放列表", cell.ClearPlaylist, cell.Playlist.Count > 0);
-        Add("关闭此格", cell.CloseCell, cell.Playlist.Count > 0 || cell.State != "Empty");
+        Add("关闭当前视频（清空此格）", cell.CloseCell, cell.Playlist.Count > 0 || cell.State != "Empty", HotkeyService.GetGesture("CloseCell"));
         Sep();
         Add("退出 MVLC", ExitApp);
 
@@ -1127,6 +1175,7 @@ public partial class MainWindow : Window
             case "SpeedReset": cell?.SetSpeed(1.0); break;
             case "PlayPause": cell?.TogglePlayPause(); break;
             case "Stop": cell?.Stop(); break;
+            case "CloseCell": cell?.CloseCell(); break;
             case "SeekBack": cell?.SeekRelative(-5); break;
             case "SeekForward": cell?.SeekRelative(5); break;
             case "SeekBackLong": cell?.SeekRelative(-30); break;
@@ -1268,11 +1317,21 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
-        if (!_exiting && !_inTray && SettingsService.Current.CloseToTray)
+        if (!_exiting && !_inTray)
         {
-            e.Cancel = true;
-            MinimizeToTray(true);
-            return;
+            var closeAction = SettingsService.Current.NormalizedCloseAction();
+            if (closeAction == "Tray")
+            {
+                e.Cancel = true;
+                MinimizeToTray(true);
+                return;
+            }
+            if (closeAction == "Taskbar" && WindowState != WindowState.Minimized)
+            {
+                e.Cancel = true;
+                MinimizeToTaskbarOnClose();
+                return;
+            }
         }
         SettingsService.Changed -= OnSettingsChangedExternal;
         ThemeService.ThemeChanged -= UpdateTitleBarTheme;
@@ -1295,6 +1354,7 @@ public partial class MainWindow : Window
         }
         SettingsService.Save();
         foreach (var c in _cells) c.Shutdown();
+        JobObject.TerminateAll();
         _tray.Dispose();
     }
 }

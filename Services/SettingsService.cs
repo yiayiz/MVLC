@@ -19,6 +19,8 @@ public sealed class AppSettings
     public bool ApplySpeedToAll { get; set; } = false;
     public bool SubtitleAutoLoad { get; set; } = true;
     public string Hwdec { get; set; } = "auto-safe";
+    /// <summary>渲染显卡：discrete（独立显卡，默认）/ auto（系统默认）/ integrated（集成显卡）。</summary>
+    public string GpuMode { get; set; } = "discrete";
     public string Theme { get; set; } = "Dark";
     public Dictionary<string, string> Hotkeys { get; set; } = new();
     public string ScreenshotDir { get; set; } = "";
@@ -29,7 +31,10 @@ public sealed class AppSettings
     public string LastDirectory { get; set; } = "";
     public List<string> RecentFiles { get; set; } = new();
     public bool RestoreLastLayout { get; set; } = true;
-    public bool CloseToTray { get; set; } = true;
+    /// <summary>旧版设置（仅用于迁移）：点击关闭按钮时最小化到托盘。</summary>
+    public bool CloseToTray { get; set; } = false;
+    /// <summary>点击关闭按钮时的行为：Taskbar（最小化到任务栏）/ Tray（最小化到托盘）/ Exit（直接退出）。</summary>
+    public string CloseAction { get; set; } = "Taskbar";
     public bool LoopWhenNoNext { get; set; } = true;
     /// <summary>最前端方式：None / Always / Playing / Fullscreen</summary>
     public string TopmostMode { get; set; } = "Fullscreen";
@@ -51,6 +56,17 @@ public sealed class AppSettings
     public int GridScale { get; set; } = 50;
     /// <summary>插件：文件列表隐藏 _previewimg / _九宫格 缓存文件夹</summary>
     public bool HidePreviewFolder { get; set; } = true;
+
+    public string NormalizedCloseAction()
+    {
+        return CloseAction switch
+        {
+            "Tray" => "Tray",
+            "Exit" => "Exit",
+            "Taskbar" => "Taskbar",
+            _ => "Taskbar"
+        };
+    }
 
     public List<double> NormalizedSpeedPresets()
     {
@@ -135,7 +151,23 @@ public static class SettingsService
             if (!File.Exists(path)) return new AppSettings();
             var json = File.ReadAllText(path, Encoding.UTF8);
             var s = JsonSerializer.Deserialize<AppSettings>(json, JsonOpts);
-            return s ?? new AppSettings();
+            if (s == null) return new AppSettings();
+            bool hasCloseAction;
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                hasCloseAction = doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("CloseAction", out _);
+            }
+            catch
+            {
+                hasCloseAction = false;
+            }
+            if (!hasCloseAction)
+            {
+                // 旧配置迁移：之前开启「关闭到托盘」的保留托盘行为，之前关闭的改为新的默认「最小化到任务栏」
+                s.CloseAction = s.CloseToTray ? "Tray" : "Taskbar";
+            }
+            return s;
         }
         catch (Exception ex)
         {

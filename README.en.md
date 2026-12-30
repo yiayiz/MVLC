@@ -6,14 +6,14 @@ A multi-screen video player that plays several videos on one screen at once, ava
 
 | Version | Tech stack | Platform | Source | Installer |
 | --- | --- | --- | --- | --- |
-| **Windows desktop v1.7** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | Repository root | [MVLC-v1.7-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.7/MVLC-v1.7-win-x64.zip) |
+| **Windows desktop v1.8** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | Repository root | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
 | **Android v1.1.0** | Kotlin + Media3 / ExoPlayer 1.5.1 | Android 8.0+ (API 26) | [`android/`](android/) | [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) |
 
 The two versions are independent: the desktop version runs one mpv process per cell and suits large-screen monitoring and multi-stream viewing; the Android version uses native ExoPlayer panes with foldable-screen support and touch gestures. See [Windows desktop](#windows-desktop) below and the [Android README](android/README.en.md) for details.
 
 ## Feature comparison
 
-| Feature | Windows desktop v1.7 | Android v1.1.0 |
+| Feature | Windows desktop v1.8 | Android v1.1.0 |
 | --- | --- | --- |
 | Simultaneous streams | Up to 12 cells (11 preset layouts) | Up to 9 panes (27 preset layouts + auto layout) |
 | Playback core | mpv (separate process, hardware decoding) | Media3 / ExoPlayer (hardware decoding preferred) |
@@ -40,7 +40,7 @@ The two versions are independent: the desktop version runs one mpv process per c
 | Region zoom | Ctrl+left-drag to zoom, drag to pan, Ctrl+right-click to reset | — |
 | Drag & drop / drag between cells | Supported (Ctrl to copy) | Pane menu swap panes |
 | Always-on-top modes | Off / always / while playing / fullscreen | — |
-| Boss key / tray | Ctrl+L mutes, pauses and minimizes to tray | — |
+| Boss key / close behavior | Ctrl+L mutes, pauses and minimizes to tray; close button can minimize to taskbar (default), minimize to tray, or exit | — |
 | Startup password | Supported | App lock (4-digit PIN, configurable lock timeout) |
 | Dark / light skins | Supported | Dark / light / follow system |
 | Multiple instances | Supported (Ctrl+N, shared config) | — |
@@ -60,7 +60,7 @@ A Windows desktop multi-screen player: play multiple videos in one window, each 
 
 ### Download (portable)
 
-Go to [Releases](../../releases/tag/v1.7) and download `MVLC-v1.7-win-x64.zip`:
+Go to [Releases](../../releases/tag/v1.8) and download `MVLC-v1.8-win-x64.zip`:
 
 1. Extract to any folder.
 2. Double-click `MVLC.exe` to run (the target machine needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)).
@@ -68,13 +68,13 @@ Go to [Releases](../../releases/tag/v1.7) and download `MVLC-v1.7-win-x64.zip`:
 
 ### Configuration and data
 
-- Config folder: `%AppData%\MVLC\` (shared by all instances and versions; falls back to `config\` in the program folder if not writable)
+- Config folder: `%AppData%\MVLC\` (shared by all instances and versions; falls back to `config\` in the program folder if not writable — in that portable mode a fresh version folder inherits the config of the newest sibling version folder, e.g. `..\v1.7\config`, on first start)
   - `settings.json` settings (auto-synced across instances)
   - `favorites.json` favorite groups
   - `network.json` network locations (SMB / WebDAV, passwords encrypted with Windows DPAPI)
   - `tmp\` temporary frames for grid preview generation (auto-cleaned)
   - `lock.dat` startup password hash (delete to reset the password; no file means no password)
-  - `logs\` app logs and per-cell mpv logs
+  - `logs\` app logs (set `MVLC_MPV_LOG=1` to also write per-cell mpv logs when diagnosing)
   - `mpv-input.conf` mpv mouse bindings (click to select a cell, double-click to play/pause, context menu, wheel for volume)
 
 ### Hotkeys (all customizable in Settings → Hotkeys)
@@ -85,6 +85,7 @@ Go to [Releases](../../releases/tag/v1.7) and download `MVLC-v1.7-win-x64.zip`:
 | Double-click video | Play / pause (that cell) |
 | Click video | Select that cell as the current cell |
 | Z / C / X | Slower / faster / reset to 1.0x |
+| G / T | Stop playback (keeps the playlist; Space resumes) / close current video (clears the cell, same as the bottom-right ×) |
 | ← / → | Seek back / forward 5 seconds (Ctrl for 30 seconds) |
 | ↑ / ↓ / wheel | Volume +5 / -5 |
 | M | Mute |
@@ -111,7 +112,7 @@ Go to [Releases](../../releases/tag/v1.7) and download `MVLC-v1.7-win-x64.zip`:
 
 ### Layouts
 
-Portrait-first arrangement: 3 portrait, 4 portrait, 5 portrait, 8 portrait, 4 landscape, 6 landscape (3×2), 9 landscape (3×3), 12 landscape (3×4), 4 portrait double-layer + 2 landscape, 2 portrait + 2 landscape.
+Single, then portrait-first arrangement: 3 portrait, 4 portrait, 5 portrait, 8 portrait, 4 landscape, 6 landscape (3×2), 9 landscape (3×3), 12 landscape (3×4), 4 portrait double-layer + 2 landscape, 2 portrait + 2 landscape (11 preset layouts in total).
 
 ### Large directory optimization (v1.7)
 
@@ -119,6 +120,16 @@ Portrait-first arrangement: 3 portrait, 4 portrait, 5 portrait, 8 portrait, 4 la
 - Thumbnails are resolved per directory in one batch: `_previewimg` / `_九宫格` are listed once and `index.json` is read once per directory instead of 10+ network round trips per file (SMB large directories drop from 10+ round trips per file to 1–2 per directory).
 - Thumbnail decoding runs in background batches; the file list and thumbnail view are virtualized (`VirtualizingWrapPanel`), creating containers only for visible items.
 - Measured with a 600-file directory: worst UI response latency dropped from ~380 ms to under 20 ms.
+
+### Multi-stream performance (v1.8)
+
+- **Render GPU** (Settings → General → Render GPU): defaults to "Discrete GPU" — auto-detects an NVIDIA / AMD discrete GPU and passes it to mpv via `--d3d11-adapter`, falling back automatically when there is none; can also be set to "Auto (system default)" or "Integrated". With multiple streams the decoding/rendering moves off the integrated GPU, leaving it free for desktop composition, so multi-monitor and window movement stay smooth.
+- **Memory / cache**: per-mpv cache is trimmed and split for local vs network sources (local 32MiB + 8MiB, network 64MiB + 16MiB, previously 128MiB + 48MiB); total memory for 12 streams roughly halves.
+- **Decode threads**: each mpv's software decode thread count is limited by the number of visible cells so streams do not fight for threads.
+- **Logging**: per-mpv debug log files are no longer written by default (they were a constant disk write with many streams); set the environment variable `MVLC_MPV_LOG=1` when diagnosing.
+- **UI polling**: gesture/hover detection uses cached cell screen rects, lower refresh rates, a RenderTransform progress bar, filtered mpv property dispatch to the UI thread, and drop-target polling stops once the mpv child window is ready.
+- **Process cleanup**: closing a cell / switching layouts / exiting lets mpv quit in the background (killed on timeout) and force-terminates all mpv children on exit; if MVLC crashes or is killed, the Job Object closes them automatically.
+- 12 × 1080p measured on an i5-13500H + RTX 4050 laptop: single-core CPU 316% → 145%, total memory 4.2 GB → 2.2 GB, GPU moved from integrated (3D ~80%) to discrete (~26%), average UI response latency 7.2 ms → 2.9 ms.
 
 ## Android
 
@@ -171,10 +182,10 @@ dotnet build MVLC.csproj -c Release
 
 # Release a version to ..\EXE\v<version> (version comes from Services\AppInfo.cs)
 powershell -ExecutionPolicy Bypass -File build.ps1
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.7 -Force
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.8 -Force
 ```
 
-The release folder includes `mpv\mpv.exe`; the whole `v1.7` folder can be copied and run directly (the target machine needs the .NET 8 Desktop Runtime).
+The release folder includes `mpv\mpv.exe`; the whole `v1.8` folder can be copied and run directly (the target machine needs the .NET 8 Desktop Runtime).
 
 Versioning rules: the version is maintained in the `Version` constant in `Services\AppInfo.cs`, starting at 1.0 and incremented by 0.1 for each change; each release adds a `## <version>` section at the top of `CHANGELOG.md`; releases go to `EXE\v<version>\` and older version folders are kept.
 

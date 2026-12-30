@@ -92,7 +92,18 @@
                         </Grid>
                         <CheckBox x:Name="AutoNextCheck" Style="{StaticResource DarkCheckBox}" Content="播完自动播放列表中的下一集" Margin="0,0,0,12"/>
                         <CheckBox x:Name="ApplySpeedAllCheck" Style="{StaticResource DarkCheckBox}" Content="倍速调整同步到所有正在播放的格子" Margin="0,0,0,12"/>
-                        <CheckBox x:Name="CloseToTrayCheck" Style="{StaticResource DarkCheckBox}" Content="点击关闭按钮时最小化到托盘（静音并暂停所有视频）" Margin="0,0,0,12"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="点击关闭按钮时" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="CloseActionCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" Width="300" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="最小化到任务栏（静音并暂停所有视频）" Tag="Taskbar"/>
+                                <ComboBoxItem Content="最小化到托盘（静音并暂停所有视频）" Tag="Tray"/>
+                                <ComboBoxItem Content="直接退出（关闭所有播放）" Tag="Exit"/>
+                            </ComboBox>
+                        </Grid>
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="150"/>
@@ -106,6 +117,18 @@
                                 <ComboBoxItem Content="关闭（软件解码）" Tag="no"/>
                             </ComboBox>
                         </Grid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="渲染显卡" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="GpuModeCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" Width="240" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="自动（系统默认）" Tag="auto"/>
+                                <ComboBoxItem Content="独立显卡（NVIDIA / AMD）" Tag="discrete"/>
+                                <ComboBoxItem Content="集成显卡（Intel / AMD）" Tag="integrated"/>
+                            </ComboBox>
+                        </Grid>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="150"/>
@@ -116,7 +139,7 @@
                             <TextBox x:Name="ScreenshotBox" Grid.Column="1" Style="{StaticResource DarkTextBox}" Margin="0,0,8,0"/>
                             <Button Grid.Column="2" Content="浏览…" Style="{StaticResource DarkButton}" Click="BrowseScreenshot_Click"/>
                         </Grid>
-                        <TextBlock Text="留空则保存到「图片\MVLC」。硬件解码修改后对之后新加载的视频生效。" Style="{StaticResource HintText}" Margin="150,0,0,0"/>
+                        <TextBlock Text="留空则保存到「图片\MVLC」。硬件解码 / 渲染显卡修改后对之后新加载的视频生效；有独立显卡时多路播放建议选独立显卡（默认）。" Style="{StaticResource HintText}" Margin="150,0,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
 
                     <!-- 播放 -->
@@ -236,7 +259,7 @@
                             <Button Content="打开程序目录" Style="{StaticResource DarkButton}" Click="OpenAppDir_Click"/>
                         </StackPanel>
                         <TextBlock Style="{StaticResource HintText}" Margin="0,18,0,0" Width="480" HorizontalAlignment="Left"
-                                   Text="MVLC 多屏播放器：一个窗口同时播放多路视频，支持 10 种多屏布局、每格独立播放列表、拖放播放、倍速热键、文件浏览器（SMB / WebDAV 网络位置与缩略图）、收藏夹分组、局部放大、右键菜单、最前端方式、启动密码与多实例。播放内核为 mpv。"/>
+                                   Text="MVLC 多屏播放器：一个窗口同时播放多路视频，支持 11 种多屏布局、每格独立播放列表、拖放播放、倍速热键、文件浏览器（SMB / WebDAV 网络位置与缩略图）、收藏夹分组、局部放大、右键菜单、最前端方式、启动密码与多实例。播放内核为 mpv。"/>
                     </StackPanel>
                 </Grid>
             </Grid>

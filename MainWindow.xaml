@@ -141,8 +141,6 @@
                 <PasswordBox x:Name="LockPwdBox" Style="{StaticResource DarkPasswordBox}" KeyDown="LockPwdBox_KeyDown"/>
                 <TextBlock x:Name="LockErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="12" Margin="0,8,0,0" MinHeight="18"/>
                 <Button Content="解锁" Style="{StaticResource PrimaryButton}" Click="Unlock_Click" Margin="0,8,0,0" Height="34"/>
-                <TextBlock Text="忘记密码？删除配置目录下的 lock.dat 即可重置。" Foreground="{DynamicResource HintSubBrush}" FontSize="11"
-                           HorizontalAlignment="Center" Margin="0,18,0,0"/>
             </StackPanel>
         </Grid>
     </Grid>

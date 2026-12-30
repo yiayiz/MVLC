@@ -86,7 +86,17 @@ public partial class SettingsWindow : Window
         VolumeValueText.Text = ((int)VolumeSlider.Value).ToString();
         AutoNextCheck.IsChecked = _s.AutoPlayNext;
         ApplySpeedAllCheck.IsChecked = _s.ApplySpeedToAll;
-        CloseToTrayCheck.IsChecked = _s.CloseToTray;
+        bool closeActionSet = false;
+        foreach (ComboBoxItem item in CloseActionCombo.Items)
+        {
+            if (string.Equals(item.Tag as string, _s.NormalizedCloseAction(), StringComparison.OrdinalIgnoreCase))
+            {
+                CloseActionCombo.SelectedItem = item;
+                closeActionSet = true;
+                break;
+            }
+        }
+        if (!closeActionSet) CloseActionCombo.SelectedIndex = 0;
         SubAutoCheck.IsChecked = _s.SubtitleAutoLoad;
         ShowAllFilesCheck.IsChecked = _s.ShowAllFiles;
         ScreenshotBox.Text = _s.ScreenshotDir;
@@ -103,6 +113,18 @@ public partial class SettingsWindow : Window
             }
         }
         if (!hwdecSet) HwdecCombo.SelectedIndex = 0;
+
+        bool gpuSet = false;
+        foreach (ComboBoxItem item in GpuModeCombo.Items)
+        {
+            if (string.Equals(item.Tag as string, _s.GpuMode, StringComparison.OrdinalIgnoreCase))
+            {
+                GpuModeCombo.SelectedItem = item;
+                gpuSet = true;
+                break;
+            }
+        }
+        if (!gpuSet) GpuModeCombo.SelectedIndex = 0;
 
         VideoPluginCheck.IsChecked = _s.VideoPluginEnabled;
         FfmpegBox.Text = string.IsNullOrWhiteSpace(_s.FfmpegPath) ? AppSettings.DefaultFfmpegPath : _s.FfmpegPath;
@@ -240,8 +262,9 @@ public partial class SettingsWindow : Window
         _s.DefaultVolume = (int)Math.Round(VolumeSlider.Value);
         _s.AutoPlayNext = AutoNextCheck.IsChecked == true;
         _s.ApplySpeedToAll = ApplySpeedAllCheck.IsChecked == true;
-        _s.CloseToTray = CloseToTrayCheck.IsChecked == true;
+        _s.CloseAction = (CloseActionCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "Taskbar";
         _s.Hwdec = (HwdecCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto-safe";
+        _s.GpuMode = (GpuModeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
         _s.ScreenshotDir = ScreenshotBox.Text.Trim();
         _s.SubtitleAutoLoad = SubAutoCheck.IsChecked == true;
         _s.ShowAllFiles = ShowAllFilesCheck.IsChecked == true;

@@ -8,6 +8,21 @@ using Mvlc.Services;
 
 namespace Mvlc.Mpv;
 
+/// <summary>mpv 进程启动参数。</summary>
+public sealed class MpvStartOptions
+{
+    public string Hwdec { get; set; } = "auto-safe";
+    public bool SubtitleAutoLoad { get; set; } = true;
+    public string ScreenshotDir { get; set; } = "";
+    public int Volume { get; set; } = 100;
+    /// <summary>网络路径（SMB / HTTP / WebDAV）：缓存稍大一些。</summary>
+    public bool IsNetwork { get; set; }
+    /// <summary>当前布局可见格子数：多路同时播放时限制每路解码线程数，避免线程过度竞争。</summary>
+    public int CellCount { get; set; } = 1;
+    /// <summary>指定 D3D11 显卡名称子串（空 = 自动）。</summary>
+    public string GpuAdapter { get; set; } = "";
+}
+
 /// <summary>一个 mpv 子进程 + 命名管道 IPC 客户端。</summary>
 public sealed class MpvProcess : IDisposable
 {
@@ -16,7 +31,7 @@ public sealed class MpvProcess : IDisposable
         "time-pos", "duration", "pause", "speed", "path", "media-title", "filename",
         "width", "height", "eof-reached", "mute", "volume", "idle-active", "core-idle",
         "seeking", "track-list", "video-format", "audio-codec-name", "hwdec-current",
-        "user-data/mvlc/activate", "user-data/mvlc/contextmenu", "mouse-pos"
+        "user-data/mvlc/activate", "user-data/mvlc/contextmenu"
     };
 
     private readonly string _pipeName;
@@ -59,8 +74,12 @@ public sealed class MpvProcess : IDisposable
         _logPath = Path.Combine(AppInfo.LogDir, $"mpv-{cellTag}.log");
     }
 
-    public async Task StartAsync(IntPtr hostHwnd, string mpvExe, string hwdec, bool subtitleAutoLoad, string screenshotDir, int volume)
+    public async Task StartAsync(IntPtr hostHwnd, string mpvExe, MpvStartOptions options)
     {
+        var hwdec = options.Hwdec;
+        bool subtitleAutoLoad = options.SubtitleAutoLoad;
+        string screenshotDir = options.ScreenshotDir;
+        int volume = options.Volume;
         if (_started) throw new InvalidOperationException("mpv 已启动");
         _started = true;
         _disposed = false;
@@ -91,6 +110,10 @@ public sealed class MpvProcess : IDisposable
         A($@"--input-ipc-server=\\.\pipe\{_pipeName}");
         A("--hwdec=" + (string.IsNullOrWhiteSpace(hwdec) ? "auto-safe" : hwdec));
         A("--vo=gpu-next,gpu");
+        if (!string.IsNullOrWhiteSpace(options.GpuAdapter))
+            A("--d3d11-adapter=" + options.GpuAdapter.Trim());
+        int threads = Math.Clamp(Environment.ProcessorCount / Math.Max(1, options.CellCount), 2, 8);
+        A("--vd-lavc-threads=" + threads);
         A("--osc=no");
         A("--osd-level=0");
         A("--input-default-bindings=no");
@@ -104,14 +127,15 @@ public sealed class MpvProcess : IDisposable
         A("--screenshot-format=png");
         A("--screenshot-directory=" + screenshotDir);
         A("--cache=yes");
-        A("--demuxer-max-bytes=128MiB");
-        A("--demuxer-max-back-bytes=48MiB");
+        A(options.IsNetwork ? "--demuxer-max-bytes=64MiB" : "--demuxer-max-bytes=32MiB");
+        A(options.IsNetwork ? "--demuxer-max-back-bytes=16MiB" : "--demuxer-max-back-bytes=8MiB");
         A("--ytdl=no");
         A("--terminal=no");
         A("--volume=" + Math.Clamp(volume, 0, 100));
-        A("--log-file=" + _logPath);
-        A("--msg-level=all=info");
+        A("--msg-level=all=warn");
         A("--title=MVLC");
+        // mpv 的 --log-file 固定按 debug 级别写盘（每路每秒十几 KB），默认关闭；排查问题时设 MVLC_MPV_LOG=1 开启
+        if (Environment.GetEnvironmentVariable("MVLC_MPV_LOG") == "1") A("--log-file=" + _logPath);
 
         var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
         proc.Exited += (_, _) =>
@@ -347,26 +371,31 @@ public sealed class MpvProcess : IDisposable
         }
         catch { }
         try { _pipe?.Dispose(); } catch { }
-        try
-        {
-            var p = _proc;
-            if (p != null)
-            {
-                if (!p.WaitForExit(700))
-                {
-                    try { p.Kill(entireProcessTree: true); } catch { }
-                }
-                try { p.Dispose(); } catch { }
-            }
-        }
-        catch { }
+        var p = _proc;
         _proc = null;
         _pipe = null;
         _writer = null;
         _reader = null;
-        _cts?.Dispose();
+        try { _cts?.Dispose(); } catch { }
         _cts = null;
         foreach (var kv in _pending) kv.Value.TrySetException(new ObjectDisposedException(nameof(MpvProcess)));
         _pending.Clear();
+        if (p != null)
+        {
+            // 不在 UI 线程等待 mpv 退出：后台等一小会儿，还没退就强杀
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    if (!p.WaitForExit(350))
+                    {
+                        try { p.Kill(entireProcessTree: true); } catch { }
+                        try { p.WaitForExit(500); } catch { }
+                    }
+                }
+                catch { }
+                try { p.Dispose(); } catch { }
+            });
+        }
     }
 }

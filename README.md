@@ -6,14 +6,14 @@
 
 | 版本 | 技术栈 | 平台 | 源码位置 | 安装包 |
 | --- | --- | --- | --- | --- |
-| **Windows 桌面版 v1.7** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | 仓库根目录 | [MVLC-v1.7-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.7/MVLC-v1.7-win-x64.zip) |
+| **Windows 桌面版 v1.8** | C# / .NET 8 / WPF + mpv | Windows 10 / 11 x64 | 仓库根目录 | [MVLC-v1.8-win-x64.zip](https://github.com/yiayiz/MVLC/releases/download/v1.8/MVLC-v1.8-win-x64.zip) |
 | **Android 版 v1.1.0** | Kotlin + Media3 / ExoPlayer 1.5.1 | Android 8.0+（API 26） | [`android/`](android/) | [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) |
 
 两个版本各自独立：桌面版每格一个 mpv 进程，适合大屏监控/多路同看；Android 版原生 ExoPlayer 多窗格，针对折叠屏和触屏手势做了适配。详细说明见 [Windows 桌面版](#windows-桌面版) 与 [Android 版说明](android/README.md)。
 
 ## 功能对比
 
-| 功能 | Windows 桌面版 v1.7 | Android 版 v1.1.0 |
+| 功能 | Windows 桌面版 v1.8 | Android 版 v1.1.0 |
 | --- | --- | --- |
 | 同时播放路数 | 最多 12 格（11 种预置布局） | 最多 9 格（27 种预设布局 + 自动布局） |
 | 播放内核 | mpv（独立进程，硬解） | Media3 / ExoPlayer（硬解优先） |
@@ -40,7 +40,7 @@
 | 局部放大 | Ctrl+左键框选放大、拖动平移、Ctrl+右键还原 | — |
 | 拖放 / 格子间拖动 | 支持（Ctrl 复制） | 窗格菜单交换窗格 |
 | 最前端方式 | 不使用 / 总在最前端 / 播放时 / 全屏时 | — |
-| 老板键 / 托盘 | Ctrl+L 静音暂停并缩到托盘 | — |
+| 老板键 / 关闭行为 | Ctrl+L 静音暂停并缩到托盘；关闭按钮可设 最小化到任务栏（默认）/ 最小化到托盘 / 直接退出 | — |
 | 启动密码 | 支持 | 应用锁（4 位 PIN，可设锁定时长） |
 | 深色 / 浅色皮肤 | 支持 | 深色 / 浅色 / 跟随系统 |
 | 多实例 | 支持（Ctrl+N，配置共享） | — |
@@ -60,7 +60,7 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 
 ### 下载（绿色版）
 
-前往 [Releases](../../releases/tag/v1.7) 下载 `MVLC-v1.7-win-x64.zip`：
+前往 [Releases](../../releases/tag/v1.8) 下载 `MVLC-v1.8-win-x64.zip`：
 
 1. 解压到任意文件夹。
 2. 双击 `MVLC.exe` 即可运行（目标机器需安装 [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)）。
@@ -68,13 +68,13 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 
 ### 配置与数据
 
-- 配置目录：`%AppData%\MVLC\`（所有实例、所有版本共享；若该目录不可写则回退到程序目录下的 `config\`）
+- 配置目录：`%AppData%\MVLC\`（所有实例、所有版本共享；若该目录不可写则回退到程序目录下的 `config\`，此时新版本目录首次启动会自动沿用同级上一版本目录（如 `..\v1.7\config`）的配置）
   - `settings.json` 配置（多实例自动同步）
   - `favorites.json` 收藏夹分组
   - `network.json` 网络位置（SMB / WebDAV，密码用 Windows DPAPI 加密保存）
   - `tmp\` 九宫格生成时的临时帧目录（自动清理）
   - `lock.dat` 启动密码哈希（删除即可重置密码，默认不存在即不启用密码）
-  - `logs\` 程序日志与每格 mpv 日志
+  - `logs\` 程序日志（排查问题时设环境变量 `MVLC_MPV_LOG=1` 可另写每格 mpv 日志）
   - `mpv-input.conf` mpv 鼠标绑定（单击选中格子、双击播放/暂停、右键菜单、滚轮调音量）
 
 ### 快捷键（均可在 设置 → 快捷键 中自定义）
@@ -85,6 +85,7 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 | 双击画面 | 播放 / 暂停（该格子） |
 | 单击画面 | 选中该格子为当前格子 |
 | Z / C / X | 减速 / 加速 / 还原 1.0x |
+| G / T | 停止播放（保留播放列表，按空格继续）/ 关闭当前视频（清空此格，同右下角 ×） |
 | ← / → | 快退 / 快进 5 秒（Ctrl 为 30 秒） |
 | ↑ / ↓ / 滚轮 | 音量 +5 / -5 |
 | M | 静音 |
@@ -111,7 +112,7 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 
 ### 布局
 
-竖屏优先排列：3 竖屏、4 竖屏、5 竖屏、8 竖屏、4 横屏、6 横屏（3×2）、9 横屏（3×3）、12 横屏（3×4）、4 竖屏双层 + 2 横屏、2 竖屏 + 2 横屏。
+单屏、竖屏优先排列：3 竖屏、4 竖屏、5 竖屏、8 竖屏、4 横屏、6 横屏（3×2）、9 横屏（3×3）、12 横屏（3×4）、4 竖屏双层 + 2 横屏、2 竖屏 + 2 横屏（共 11 种预置布局）。
 
 ### 大目录优化（v1.7）
 
@@ -119,6 +120,16 @@ Windows 桌面多屏播放器：一个窗口同时播放多路视频，每个格
 - 缩略图按目录批量解析：每个目录只列一次 `_previewimg` / `_九宫格` 并读一次 `index.json`，不再对每个文件做多次网络往返（SMB 大目录从每文件 10+ 次往返降到每目录 1–2 次）。
 - 缩略图解码在后台分批进行；文件列表和缩略图视图启用虚拟化（`VirtualizingWrapPanel`），只创建可见区域的项容器。
 - 600 个文件的目录实测：UI 最大响应延迟从约 380ms 降到 20ms 以内。
+
+### 多路播放性能优化（v1.8）
+
+- **渲染显卡**（设置 → 通用 → 渲染显卡）：默认「独立显卡」——自动检测 NVIDIA / AMD 独显并通过 mpv `--d3d11-adapter` 指定，没有独显时自动回退；也可手动选「自动（系统默认）」或「集成显卡」。多路同时播放时把视频解码 / 渲染从核显移到独显，核显专门负责桌面合成，多屏 / 移动窗口更流畅。
+- **内存与缓存**：每路 mpv 缓存按本地 / 网络分别收紧（本地 32MiB + 8MiB，网络 64MiB + 16MiB，原 128MiB + 48MiB），12 路总内存约减半。
+- **解码线程**：多路播放时按可见格子数限制每路软件解码线程数，避免 12 路互相抢线程。
+- **日志**：默认不再为每路 mpv 写 debug 日志文件（原先多路持续写盘）；排查问题时设环境变量 `MVLC_MPV_LOG=1` 开启。
+- **界面轮询**：手势 / 悬停检测改用缓存的格子屏幕矩形，降低刷新频率，进度条改用 RenderTransform，只把需要的 mpv 属性变化派发到 UI 线程，拖放目标检测在 mpv 子窗口就绪后停止。
+- **进程清理**：关闭格子 / 切换布局 / 退出时 mpv 在后台退出（超时强杀），退出时强制结束所有 mpv 子进程；程序崩溃或被结束时由 Job Object 自动结束。
+- 12 路 1080p 实测（i5-13500H + RTX 4050 笔记本）：单核 CPU 占用 316% → 145%，总内存 4.2 GB → 2.2 GB，GPU 从核显（3D 约 80%）转到独显（约 26%），界面响应延迟平均 7.2ms → 2.9ms。
 
 ## Android 版
 
@@ -171,10 +182,10 @@ dotnet build MVLC.csproj -c Release
 
 # 发布某个版本到 ..\EXE\v<版本>（版本号取自 Services\AppInfo.cs）
 powershell -ExecutionPolicy Bypass -File build.ps1
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.7 -Force
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.8 -Force
 ```
 
-发布目录自带 `mpv\mpv.exe`，整个 `v1.7` 文件夹可直接拷贝运行（目标机器需安装 .NET 8 Desktop Runtime）。
+发布目录自带 `mpv\mpv.exe`，整个 `v1.8` 文件夹可直接拷贝运行（目标机器需安装 .NET 8 Desktop Runtime）。
 
 版本规则：版本号在 `Services/AppInfo.cs` 的 `Version` 常量中维护，从 1.0 开始，每次改动 +0.1；每次发版在 `CHANGELOG.md` 顶部新增 `## 版本号` 段落；发布到 `EXE\v<版本>\`，旧版本目录保留不覆盖。
 

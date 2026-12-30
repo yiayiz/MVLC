@@ -1112,12 +1112,18 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
 
     // ================= 网络视图事件 =================
 
+    private void RefreshNetList()
+    {
+        NetList.Items.Refresh();
+    }
+
     private void NetAdd_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new NetworkBindingDialog { Owner = Window.GetWindow(this) };
         if (dlg.ShowDialog() == true)
         {
             NetworkService.Add(dlg.Binding);
+            RefreshNetList();
             Toast?.Invoke($"已添加网络位置「{dlg.Binding.Name}」");
         }
     }
@@ -1138,6 +1144,7 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
         if (dlg.ShowDialog() == true)
         {
             NetworkService.Save();
+            RefreshNetList();
             Toast?.Invoke($"已保存「{b.Name}」");
         }
     }
@@ -1148,6 +1155,7 @@ public partial class FileBrowserPanel : UserControl, INotifyPropertyChanged
         if (r == MessageBoxResult.Yes)
         {
             NetworkService.Remove(b);
+            RefreshNetList();
             Toast?.Invoke($"已删除「{b.Name}」");
         }
     }

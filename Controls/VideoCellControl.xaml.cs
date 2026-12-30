@@ -66,6 +66,14 @@ public partial class VideoCellControl : UserControl
     private bool _cellDragging;
     private NativeMethods.POINT _cellDragStart;
     private string _previewCapturePath = "";
+    private double _screenLeft, _screenTop, _screenW, _screenH;
+    private bool _screenRectValid;
+
+    private static readonly HashSet<string> UiProperties = new(StringComparer.Ordinal)
+    {
+        "pause", "eof-reached", "speed", "duration", "media-title", "mute", "volume",
+        "user-data/mvlc/activate", "user-data/mvlc/contextmenu"
+    };
 
     public int CellNumber { get; set; } = 1;
     public CellKind Kind { get; set; } = CellKind.Any;
@@ -99,13 +107,17 @@ public partial class VideoCellControl : UserControl
 
         _dropTarget = new DropTarget(OnOleDragEnter, OnOleDragLeave, OnOleDrop);
 
-        _uiTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
+        _uiTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
         _uiTimer.Tick += (_, _) => UpdateTimeUi();
         _uiTimer.Start();
 
         _dropTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
-        _dropTimer.Tick += (_, _) => { EnsureDropTargets(); Host.EnableChildren(); };
-        _dropTimer.Start();
+        _dropTimer.Tick += (_, _) =>
+        {
+            EnsureDropTargets();
+            Host.EnableChildren();
+            if (Host.GetChildWindows().Count > 0) _dropTimer.Stop();
+        };
 
         _hideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         _hideTimer.Tick += (_, _) =>
@@ -116,11 +128,11 @@ public partial class VideoCellControl : UserControl
             HideOverlay();
         };
 
-        _hoverTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
+        _hoverTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) };
         _hoverTimer.Tick += (_, _) => PollHover();
         _hoverTimer.Start();
 
-        _interactTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(33) };
+        _interactTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(50) };
         _interactTimer.Tick += (_, _) => PollInteraction();
         _interactTimer.Start();
 
@@ -138,8 +150,8 @@ public partial class VideoCellControl : UserControl
             _ = CapturePreviewAsync();
         };
 
-        Loaded += (_, _) => { EnsureDropTargets(); UpdateResponsiveBar(); };
-        SizeChanged += (_, _) => { UpdateResponsiveBar(); UpdateOverlayBounds(); };
+        Loaded += (_, _) => { RefreshScreenRect(); EnsureDropTargets(); UpdateResponsiveBar(); };
+        SizeChanged += (_, _) => { RefreshScreenRect(); UpdateResponsiveBar(); UpdateOverlayBounds(); };
         Host.KeyDownForwarded += code => HostKeyDown?.Invoke(code);
         ThemeService.ThemeChanged += OnThemeChanged;
         UpdateUi();
@@ -805,6 +817,7 @@ public partial class VideoCellControl : UserControl
         bool moved = false;
         try
         {
+            if (!_screenRectValid) RefreshScreenRect();
             if (NativeMethods.GetCursorPos(out var pt))
             {
                 if (pt.X != _lastCursorPos.X || pt.Y != _lastCursorPos.Y)
@@ -813,11 +826,7 @@ public partial class VideoCellControl : UserControl
                     _lastMouseMoveUtc = DateTime.UtcNow;
                     moved = true;
                 }
-                var p = PointToScreen(new Point(0, 0));
-                var dpi = VisualTreeHelper.GetDpi(this);
-                double w = ActualWidth * dpi.DpiScaleX;
-                double h = ActualHeight * dpi.DpiScaleY;
-                if (pt.X >= p.X && pt.X < p.X + w && pt.Y >= p.Y && pt.Y < p.Y + h)
+                if (IsPointInScreenRect(pt))
                 {
                     var hwnd = NativeMethods.WindowFromPoint(pt);
                     if (hwnd != IntPtr.Zero)
@@ -979,6 +988,33 @@ public partial class VideoCellControl : UserControl
         _selWindow.SetBounds(left, top, w, h);
     }
 
+    /// <summary>缓存格子在屏幕上的物理像素矩形，供悬停 / 手势轮询使用（避免每帧调用 PointToScreen）。</summary>
+    public void RefreshScreenRect()
+    {
+        try
+        {
+            if (!IsVisible || ActualWidth <= 0 || ActualHeight <= 0)
+            {
+                _screenRectValid = false;
+                return;
+            }
+            var p = PointToScreen(new Point(0, 0));
+            var dpi = VisualTreeHelper.GetDpi(this);
+            _screenLeft = p.X;
+            _screenTop = p.Y;
+            _screenW = ActualWidth * dpi.DpiScaleX;
+            _screenH = ActualHeight * dpi.DpiScaleY;
+            _screenRectValid = true;
+        }
+        catch
+        {
+            _screenRectValid = false;
+        }
+    }
+
+    private bool IsPointInScreenRect(NativeMethods.POINT pt) =>
+        _screenRectValid && pt.X >= _screenLeft && pt.X < _screenLeft + _screenW && pt.Y >= _screenTop && pt.Y < _screenTop + _screenH;
+
     private void PollInteraction()
     {
         if (_disposed || !IsVisible || ActualWidth <= 0 || ActualHeight <= 0) return;
@@ -987,8 +1023,19 @@ public partial class VideoCellControl : UserControl
             if (_selActive) { _selActive = false; if (_selWindow != null && _selWindow.IsVisible) _selWindow.Hide(); }
             _panActive = false;
             _rPrev = false;
+            _lPrev = false;
             _cellDragArmed = false;
             _cellDragging = false;
+            return;
+        }
+        bool activeGesture = _selActive || _panActive || _cellDragArmed || _cellDragging;
+        if (!_screenRectValid) RefreshScreenRect();
+        if (!NativeMethods.GetCursorPos(out var pt)) return;
+        bool inside = IsPointInScreenRect(pt);
+        if (!inside && !activeGesture)
+        {
+            _rPrev = false;
+            _lPrev = false;
             return;
         }
         bool shift = (NativeMethods.GetAsyncKeyState(0x10) & 0x8000) != 0;
@@ -998,12 +1045,8 @@ public partial class VideoCellControl : UserControl
         _rPrev = rdown;
         bool lEdge = ldown && !_lPrev;
         _lPrev = ldown;
-        if (!NativeMethods.GetCursorPos(out var pt)) return;
-        var p = PointToScreen(new Point(0, 0));
         var dpi = VisualTreeHelper.GetDpi(this);
         double scale = dpi.DpiScaleX;
-        double w = ActualWidth * scale, h = ActualHeight * scale;
-        bool inside = pt.X >= p.X && pt.X < p.X + w && pt.Y >= p.Y && pt.Y < p.Y + h;
         bool overOverlay = false;
         if (inside && _overlay != null && _overlay.IsVisible)
         {
@@ -1125,12 +1168,40 @@ public partial class VideoCellControl : UserControl
         var mpvExe = AppInfo.MpvExePath ?? throw new FileNotFoundException("找不到 mpv.exe，请确认程序目录下的 mpv 文件夹完整");
         if (!await EnsureHostHandleAsync()) throw new InvalidOperationException("视频窗口尚未就绪");
         var s = SettingsService.Current;
-        var mpv = new MpvProcess($"cell{CellNumber}");
-        mpv.PropertyChanged += OnMpvPropertyChanged;
-        mpv.EventReceived += OnMpvEvent;
-        mpv.Exited += OnMpvExited;
-        _mpv = mpv;
-        await mpv.StartAsync(Host.HostHandle, mpvExe, s.Hwdec, s.SubtitleAutoLoad, s.EffectiveScreenshotDir(), _volume);
+        var path = CurrentItem?.Path ?? "";
+        var opts = new MpvStartOptions
+        {
+            Hwdec = s.Hwdec,
+            SubtitleAutoLoad = s.SubtitleAutoLoad,
+            ScreenshotDir = s.EffectiveScreenshotDir(),
+            Volume = _volume,
+            IsNetwork = path.Contains("://", StringComparison.Ordinal) || path.StartsWith(@"\\", StringComparison.Ordinal),
+            CellCount = RuntimeTuning.VisibleCellCount,
+            GpuAdapter = GpuAdapters.ResolveAdapter(s.GpuMode)
+        };
+        MpvProcess StartNew()
+        {
+            var m = new MpvProcess($"cell{CellNumber}");
+            m.PropertyChanged += OnMpvPropertyChanged;
+            m.EventReceived += OnMpvEvent;
+            m.Exited += OnMpvExited;
+            _mpv = m;
+            return m;
+        }
+        var mpv = StartNew();
+        try
+        {
+            await mpv.StartAsync(Host.HostHandle, mpvExe, opts);
+        }
+        catch (Exception ex) when (!string.IsNullOrEmpty(opts.GpuAdapter))
+        {
+            Log.Warn($"[cell{CellNumber}] 指定渲染显卡「{opts.GpuAdapter}」启动失败，改用系统默认显卡: {ex.Message}");
+            DisposeMpv();
+            opts.GpuAdapter = "";
+            mpv = StartNew();
+            await mpv.StartAsync(Host.HostHandle, mpvExe, opts);
+        }
+        _dropTimer.Start();
         if (_muted) await mpv.SetPropertyAsync("mute", true);
         if (Math.Abs(_speed - 1.0) > 0.001) await mpv.SetPropertyAsync("speed", _speed);
         EnsureDropTargets();
@@ -1142,6 +1213,7 @@ public partial class VideoCellControl : UserControl
     {
         _hoveringVideo = false;
         _previewTimer.Stop();
+        _dropTimer.Stop();
         _previewCapturePath = "";
         var mpv = _mpv;
         _mpv = null;
@@ -1165,7 +1237,7 @@ public partial class VideoCellControl : UserControl
 
     private void OnMpvPropertyChanged(string name, JsonElement value)
     {
-        if (_disposed) return;
+        if (_disposed || !UiProperties.Contains(name)) return;
         Dispatcher.BeginInvoke(new Action(() => ApplyProperty(name, value)));
     }
 
@@ -1278,26 +1350,6 @@ public partial class VideoCellControl : UserControl
                     }
                     break;
                 }
-            case "mouse-pos":
-                if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("hover", out var hoverEl) &&
-                    (hoverEl.ValueKind == JsonValueKind.True || hoverEl.ValueKind == JsonValueKind.False))
-                {
-                    bool hover = hoverEl.GetBoolean();
-                    if (hover != _hoveringVideo)
-                    {
-                        _hoveringVideo = hover;
-                        if (hover)
-                        {
-                            CancelHide();
-                            ShowOverlay();
-                        }
-                        else
-                        {
-                            ScheduleHide();
-                        }
-                    }
-                }
-                break;
         }
     }
 
@@ -1541,7 +1593,7 @@ public partial class VideoCellControl : UserControl
             if (_overlay == null || !_overlay.IsSeeking) _position = pos;
         }
         double ratio = _duration > 0 ? Math.Clamp(_position / _duration, 0, 1) : 0;
-        ProgressFill.Width = Math.Max(0, ProgressTrack.ActualWidth * ratio);
+        if (Math.Abs(ProgressScale.ScaleX - ratio) > 0.0005) ProgressScale.ScaleX = ratio;
         if (_overlay != null && _overlay.IsVisible)
         {
             _overlay.SetTime($"{MediaTypes.FormatTime(_position)} / {MediaTypes.FormatTime(_duration)}");

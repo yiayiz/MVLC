@@ -3,7 +3,7 @@ namespace Mvlc.Services;
 public static class AppInfo
 {
     public const string AppName = "MVLC";
-    public const string Version = "1.7";
+    public const string Version = "1.8";
     public const string WindowTitle = "MVLC";
 
     private static string? _configDir;
@@ -37,6 +37,7 @@ public static class AppInfo
                         File.WriteAllText(probe, "ok");
                         File.Delete(probe);
                         _configDir = c;
+                        MigrateFromSiblingConfig(c);
                         return c;
                     }
                     catch
@@ -47,6 +48,46 @@ public static class AppInfo
                 _configDir = candidates[^1];
                 return _configDir;
             }
+        }
+    }
+
+    /// <summary>
+    /// 便携 / 回退到程序目录 config 时，若当前版本还没有配置，自动沿用同级上一版本（如 ..\v1.7\config）的配置，
+    /// 避免每次升级版本目录都要重新添加网络位置、收藏夹、主题等设置。
+    /// </summary>
+    private static void MigrateFromSiblingConfig(string targetConfigDir)
+    {
+        try
+        {
+            var baseDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var expected = Path.Combine(baseDir, "config");
+            if (!string.Equals(Path.GetFullPath(targetConfigDir).TrimEnd('\\'), Path.GetFullPath(expected).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                return;
+            if (File.Exists(Path.Combine(targetConfigDir, "settings.json"))) return;
+            var parent = Directory.GetParent(baseDir);
+            if (parent == null) return;
+            string? best = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (var dir in parent.GetDirectories())
+            {
+                if (string.Equals(dir.FullName.TrimEnd('\\'), baseDir, StringComparison.OrdinalIgnoreCase)) continue;
+                var cfg = Path.Combine(dir.FullName, "config");
+                var st = Path.Combine(cfg, "settings.json");
+                if (!File.Exists(st)) continue;
+                var t = File.GetLastWriteTimeUtc(st);
+                if (t > bestTime) { bestTime = t; best = cfg; }
+            }
+            if (best == null) return;
+            foreach (var name in new[] { "settings.json", "network.json", "favorites.json", "playcounts.json", "lock.dat" })
+            {
+                var src = Path.Combine(best, name);
+                var dst = Path.Combine(targetConfigDir, name);
+                if (File.Exists(src) && !File.Exists(dst)) File.Copy(src, dst);
+            }
+        }
+        catch
+        {
+            // 迁移失败不影响启动
         }
     }
 

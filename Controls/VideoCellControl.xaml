@@ -30,7 +30,11 @@
 
             <!-- 底部 2px 进度细线：操作栏隐藏时也能看到当前进度 -->
             <Border Grid.Row="1" x:Name="ProgressTrack" Background="{DynamicResource ProgressTrackBrush}">
-                <Border x:Name="ProgressFill" HorizontalAlignment="Left" Width="0" Background="{DynamicResource ProgressFillBrush}"/>
+                <Border x:Name="ProgressFill" HorizontalAlignment="Stretch" RenderTransformOrigin="0,0.5" Background="{DynamicResource ProgressFillBrush}">
+                    <Border.RenderTransform>
+                        <ScaleTransform x:Name="ProgressScale" ScaleX="0"/>
+                    </Border.RenderTransform>
+                </Border>
             </Border>
         </Grid>
     </Border>
