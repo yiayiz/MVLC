@@ -1,162 +1,162 @@
-# MVLC Android 版（多屏播放器）
+# MVLC for Android (Multi-Screen Player)
 
-**中文** | [English](README.en.md)
+**English** | [中文](README.zh-CN.md)
 
-Android 原生多窗格视频播放器：一屏同时播放多个视频，支持 WebDAV / SMB / HTTP(S) / m3u8(HLS) / DASH / 本地文件，支持倍速、字幕、音轨、画面比例、收藏分组、缩略图墙、播放列表、截图、画中画、应用锁、深色/浅色主题，分隔条可拖拽，布局可保存并自动恢复，针对折叠屏做了自动布局适配。
+A native Android multi-pane video player: play several videos on one screen at once. Supports WebDAV / SMB / HTTP(S) / m3u8 (HLS) / DASH / local files, playback speed, subtitles, audio tracks, aspect ratio, favorite groups, a thumbnail wall, playlists, screenshots, picture-in-picture, app lock and dark/light themes. Splitters are draggable, layouts can be saved and restored automatically, and automatic layout is tuned for foldable phones.
 
-> Windows 桌面版（C# / .NET 8 / WPF + mpv）在仓库根目录，两版总览见 [根目录 README](../README.md)。
+> The Windows desktop version (C# / .NET 8 / WPF + mpv) lives at the repository root; see the [root README](../README.md) for an overview of both versions.
 
-- 应用名：MVLC
-- 包名：`com.fang.multiplay`
-- 版本：1.1.0（versionCode 2）
-- 最低系统：Android 8.0（API 26），目标 SDK 35（Android 15）
-- 安装包：[MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk)（约 8.6 MB，已签名，可直接安装）
+- App name: MVLC
+- Package: `com.fang.multiplay`
+- Version: 1.1.0 (versionCode 2)
+- Minimum OS: Android 8.0 (API 26), target SDK 35 (Android 15)
+- APK: [MVLC-v1.1.0-android.apk](https://github.com/yiayiz/MVLC/releases/download/android-v1.1.0/MVLC-v1.1.0-android.apk) (~8.6 MB, signed, installs directly)
 
-## 功能
+## Features
 
-### 多窗格播放
-- 一屏最多 9 个窗格同时播放，每个窗格独立：播放/暂停、进度条、倍速（0.25x–4x）、静音、画面比例（适应/填充/拉伸）、音轨/字幕切换、收藏、最大化、关闭、重试。
-- **播放结束**：自动弹出控制条并提示「播放结束 · 点播放重播」，点播放/双击窗格从头重播；也可在「更多」里开启「循环播放」。
-- **自动布局**：按每个视频的实际横竖比例（16:9 / 9:16 等）和当前屏幕尺寸，自动选择覆盖率最高的排布。例如：
-  - 展开屏（内屏 2480×2200）：3 个 16:9 → 上 2 下 1（下方视频占满整行，覆盖率 94%）；2 个 9:16 → 左右并排（97%）；6 个 16:9 → 2 列 × 3 行（92%）。
-  - 折叠屏（外屏 1216×2640）：2 个 16:9 → 上下排列；3 个 9:16 → 上 2 下 1。
-- **预设布局**（27 种，按画面数显示）：单画面、左右/上下 2 分屏、三列/三行、上 1 下 2、上 2 下 1、左 1 右 2、左 2 右 1、2×2 四宫格、1 大 3 小、上 1 下 3、上 3 下 1、左 1 右 3、左 3 右 1、上 2 下 3、上 3 下 2、左 2 右 3、左 3 右 2、1 大 4 小、2 列×3 行、3 列×2 行、1 大 5 小、2 列×4 行、4 列×2 行、3×3 九宫格、1 大 8 小（另有「自动布局」）。
-- **拖拽分隔条**：拖动任意分隔条调整相邻窗格大小，双击分隔条均分该区域。
-- **保存 / 自动加载布局**：
-  - 拖拽后的自定义布局会自动记为「上次自定义布局」，下次进入多屏播放时自动恢复（可在设置或布局菜单中关闭「自动加载上次布局」）。
-  - 布局菜单 →「保存当前布局…」可命名保存（如「三路监控」），之后在「我的布局」中一键套用；「删除已保存布局…」可管理。
-  - 上次使用的预设布局也会被记住并在下次自动套用。
-- **折叠屏适配**：监听窗口尺寸变化与 `FoldingFeature` 折叠状态，展开/折叠时自动重排（自动布局模式下）；工具栏副标题显示「展开屏 / 折叠屏」。
-- **声音模式**：全部窗格有声 / 仅当前窗格有声（默认）/ 全部静音；单击窗格可切换当前窗格。
-- **音频焦点**：来电或其他应用播放时自动暂停、结束后恢复；拔出耳机自动暂停。
-- **播放列表**：窗格右上角 `⋮` →「播放列表 / 切换视频…」可查看全部视频并切换；播放结束后自动切到列表里下一个未在播放的视频（可在设置或「更多」里关闭）；两个窗格播放同一视频时自动交换。
-- **交换窗格**：窗格菜单「与其他窗格交换…」。
-- **手势**（参考 VLC / Reex）：
-  - 单击：显示/隐藏控制条
-  - 双击：播放/暂停（结束后重播）
-  - 长按：临时 2 倍速
-  - 左右滑动：快进/快退（最大 ±90 秒，带目标时间提示）
-  - 左半屏上下滑动：调节亮度
-  - 右半屏上下滑动：调节音量
-  - 窗格可锁定防误触
+### Multi-pane playback
+- Up to 9 panes playing at once, each independent: play/pause, seek bar, speed (0.25x–4x), mute, aspect ratio (fit/fill/stretch), audio track / subtitle switching, favorite, maximize, close, retry.
+- **End of playback**: the control bar pops up with "Playback finished · tap play to replay"; tap play or double-tap the pane to restart from the beginning. "Loop" can be enabled in "More".
+- **Automatic layout**: picks the arrangement with the highest coverage based on each video's actual aspect ratio (16:9 / 9:16 etc.) and the current screen size. For example:
+  - Unfolded screen (inner screen 2480×2200): three 16:9 videos → 2 on top, 1 below (the bottom video spans the full row, 94% coverage); two 9:16 videos → side by side (97%); six 16:9 videos → 2 columns × 3 rows (92%).
+  - Folded screen (outer screen 1216×2640): two 16:9 videos → stacked; three 9:16 videos → 2 on top, 1 below.
+- **Preset layouts** (27 presets, listed by pane count): single pane, left/right and top/bottom 2-way split, three columns/rows, 1 top + 2 bottom, 2 top + 1 bottom, 1 left + 2 right, 2 left + 1 right, 2×2 grid, 1 large + 3 small, 1 top + 3 bottom, 3 top + 1 bottom, 1 left + 3 right, 3 left + 1 right, 2 top + 3 bottom, 3 top + 2 bottom, 2 left + 3 right, 3 left + 2 right, 1 large + 4 small, 2 columns × 3 rows, 3 columns × 2 rows, 1 large + 5 small, 2 columns × 4 rows, 4 columns × 2 rows, 3×3 grid, 1 large + 8 small (plus "Auto layout").
+- **Draggable splitters**: drag any splitter to resize adjacent panes; double-tap a splitter to split that area evenly.
+- **Save / auto-load layouts**:
+  - A dragged custom layout is remembered as the "last custom layout" and restored the next time you enter multi-pane playback (can be turned off with "Auto-load last layout" in Settings or the layout menu).
+  - Layout menu → "Save current layout…" saves a named layout (e.g. "Three-camera monitor") that can be applied from "My layouts" with one tap; "Delete saved layout…" manages them.
+  - The last used preset layout is also remembered and applied automatically next time.
+- **Foldable support**: listens to window size changes and the `FoldingFeature` state and re-lays out automatically when folding/unfolding (in auto layout mode); the toolbar subtitle shows "Unfolded / Folded".
+- **Audio modes**: all panes audible / only the active pane audible (default) / all muted; tap a pane to make it active.
+- **Audio focus**: pauses automatically for calls or other apps and resumes afterwards; pauses when headphones are unplugged.
+- **Playlist**: pane top-right `⋮` → "Playlist / switch video…" lists all videos and lets you switch; when playback ends the pane automatically advances to the next video not playing in another pane (can be turned off in Settings or "More"); selecting a video already playing in another pane swaps the two panes.
+- **Swap panes**: pane menu "Swap with another pane…".
+- **Gestures** (inspired by VLC / Reex):
+  - Tap: show/hide the control bar
+  - Double-tap: play/pause (replay when finished)
+  - Long-press: temporary 2x speed
+  - Swipe left/right: seek back/forward (up to ±90 seconds, with target time hint)
+  - Swipe up/down on the left half: brightness
+  - Swipe up/down on the right half: volume
+  - Panes can be locked against accidental touches
 
-### 缩略图墙 / 文件列表
-- 文件列表默认以**缩略图墙**（网格）展示：16:9 缩略图、时长角标、播放进度条、收藏星标、多选勾选、文件名、大小 / 已看百分比 / 播放次数；顶部按钮可切换回列表视图（列表显示缩略图、时长、大小、修改时间）。
-- 缩略图来源：
-  - 本地视频：MediaStore 缩略图 / MediaMetadataRetriever 自动生成并缓存。
-  - 远程视频（SMB / WebDAV / HTTP）：播放过的直接用缓存；没播放过的按需生成（MediaMetadataRetriever + 随机读取数据源，只对可见项触发、并发 2 路），失败显示占位图标。
-- **大目录优化**：目录读取在后台线程；缩略图懒加载、并发受限、滚动时自动取消过期请求；RecyclerView 网格/列表虚拟化，500+ 文件目录不卡顿。
-- **排序**：名称（A→Z / Z→A）、修改时间（新→旧 / 旧→新）、大小（大→小 / 小→大）；文件夹始终在前。
-- **搜索**：搜索当前列表（本地 / 服务器当前目录 / 收藏 / 最近 / 网络地址）。
+### Thumbnail wall / file list
+- The file list defaults to a **thumbnail wall** (grid): 16:9 thumbnail, duration badge, playback progress bar, favorite star, multi-select check, file name, size / watched percentage / play count; the top bar button switches back to list view (thumbnail, duration, size, modified time).
+- Thumbnail sources:
+  - Local videos: generated via MediaStore thumbnails / MediaMetadataRetriever and cached.
+  - Remote videos (SMB / WebDAV / HTTP): cached if played before; otherwise generated on demand (MediaMetadataRetriever + random-access data source, only for visible items, 2 concurrent), falling back to a placeholder icon.
+- **Large directory handling**: directory listing runs on a background thread; thumbnails load lazily with limited concurrency and stale requests are cancelled on scroll; RecyclerView grid/list virtualization keeps 500+ file directories smooth.
+- **Sort**: name (A→Z / Z→A), modified time (new→old / old→new), size (large→small / small→large); folders always come first.
+- **Search**: searches the current list (local / current server folder / favorites / recent / network URLs).
 
-### 收藏夹分组
-- 列表每行星标、播放窗格顶部星标均可一键收藏/取消收藏。
-- 「收藏」标签页顶部有分组栏：「全部」+ 各分组 +「＋ 分组」；长按分组可重命名 / 删除（删除后收藏项移到「默认」分组）。
-- 长按收藏项：立即播放 / 移动到分组… / 取消收藏。
-- 收藏会记住来源服务器，播放时自动使用对应账号密码。
+### Favorite groups
+- The star on each list row and at the top of each pane toggles favorite.
+- The "Favorites" tab has a group bar at the top: "All" + groups + "＋ Group"; long-press a group to rename / delete (items move to the "默认" group).
+- Long-press a favorite: play now / move to group… / remove favorite.
+- Favorites remember their source server and use the matching credentials when played.
 
-### 视频预览图
-- 播放开始并渲染出第一帧后，自动截取当前画面（PixelCopy，按视频比例裁切，最长边 480px），保存为 JPEG 缓存。
-- 列表 / 缩略图墙 / 收藏 / 最近 / 网络 / 服务器目录中自动显示预览图；可在设置中关闭「自动生成预览图」或清除缓存。
+### Video preview thumbnails
+- After playback starts and the first frame is rendered, the current frame is captured automatically (PixelCopy, cropped to the video aspect ratio, longest edge 480 px) and cached as JPEG.
+- Lists / thumbnail wall / favorites / recent / network / server folders show preview thumbnails automatically; "Auto-generate previews" can be turned off or the cache cleared in Settings.
 
-### 播放源
-- **本地**：MediaStore 视频列表（缩略图墙 / 列表、排序、搜索、全选），以及系统文件选择器（SAF，可选存储卡/任意目录，支持 m3u8 文件）。
-- **WebDAV**：添加服务器（主机、端口、路径、用户名、密码、HTTPS、忽略自签名证书），浏览目录、多选播放；支持 Basic 认证与自签名 HTTPS。
-- **SMB / Samba**：添加服务器（主机、端口 445、共享名、用户名、密码、域），浏览共享目录、多选播放；基于 smbj（SMB2/3，NTLM），使用 JCE 安全提供者，不依赖 BouncyCastle；播放中断线自动重连一次。
-- **网络地址**：直接输入 http/https 地址，支持 `.m3u8`（HLS）、`.mpd`（DASH）、`.m3u`（自动解析为频道列表）。
-- **最近播放**：记录最近播放的条目，显示进度与播放次数，支持从记录中移除。
-- **凭据安全**：服务器密码使用 Android Keystore（AES/GCM）加密保存；关闭系统备份（`allowBackup=false`）。
+### Sources
+- **Local**: MediaStore video list (thumbnail wall / list, sort, search, select all), plus the system file picker (SAF, any storage/directory, supports m3u8 files).
+- **WebDAV**: add a server (host, port, path, username, password, HTTPS, ignore self-signed certificate), browse folders and multi-select to play; Basic auth and self-signed HTTPS supported.
+- **SMB / Samba**: add a server (host, port 445, share name, username, password, domain), browse the share and multi-select to play; built on smbj (SMB2/3, NTLM) with the JCE security provider, no BouncyCastle dependency; reconnects once automatically if the connection drops during playback.
+- **Network URLs**: enter http/https URLs directly; `.m3u8` (HLS), `.mpd` (DASH) and `.m3u` (parsed into a channel list) are supported.
+- **Recently played**: records recently played items with progress and play count; entries can be removed.
+- **Credential security**: server passwords are encrypted with Android Keystore (AES/GCM); system backup is disabled (`allowBackup=false`).
 
-### 播放能力（Media3 / ExoPlayer 1.5.1）
-- 容器/编码：MP4、MKV、WebM、AVI、MOV、TS、FLV、WMV、MPG、3GP、RMVB 等（取决于系统解码器，硬件解码优先）。
-- 流媒体：HLS（m3u8，含 AES-128 加密流）、DASH、渐进式 HTTP；SMB 上的 m3u8 也可播放（分片相对路径自动解析为 smb://）。
-- 字幕：内嵌字幕（MKV/MP4 文本字幕）自动显示，可在「音轨/字幕」中切换或关闭；支持通过系统文件选择器加载外挂字幕（SRT / ASS / VTT），自动识别 UTF-8 / UTF-16 / GBK(GB18030) 编码；本地视频自动加载同目录同名字幕；字幕大小可调（小 / 中 / 大 / 特大）。
-- 音轨：多音轨切换。
-- 倍速：单窗格 0.25x–4x，或「更多 → 全部倍速」统一设置；长按临时 2 倍速。
-- 记忆播放进度：自动记住每个视频的播放位置（>3 秒），下次继续播放；列表显示已看百分比与播放次数。
-- 截图：窗格菜单「截图」，保存到相册 `Pictures/MVLC`（Android 10+）或应用图片目录（Android 8–9）。
-- 画中画：单窗格播放时按 Home 键进入画中画小窗（可在设置中关闭）。
-- 后台播放：可选开关，切到后台或锁屏时继续播放声音（部分系统可能限制后台运行）。
-- 保持屏幕常亮、循环播放、全部播放/暂停。
+### Playback (Media3 / ExoPlayer 1.5.1)
+- Containers/codecs: MP4, MKV, WebM, AVI, MOV, TS, FLV, WMV, MPG, 3GP, RMVB etc. (depends on system decoders, hardware decoding preferred).
+- Streaming: HLS (m3u8, including AES-128 encrypted streams), DASH, progressive HTTP; m3u8 over SMB also works (relative segment paths are resolved to smb://).
+- Subtitles: embedded subtitles (MKV/MP4 text tracks) show automatically and can be switched or turned off in "Audio / Subtitles"; external subtitles (SRT / ASS / VTT) can be loaded through the system file picker with UTF-8 / UTF-16 / GBK (GB18030) auto-detection; local videos automatically load a same-name subtitle from the same folder; subtitle size is adjustable (small / medium / large / extra large).
+- Audio tracks: switch between multiple audio tracks.
+- Speed: 0.25x–4x per pane, or "More → Speed for all"; long-press for temporary 2x.
+- Resume position: remembers each video's position (>3 s) and continues next time; lists show watched percentage and play count.
+- Screenshot: pane menu "Screenshot" saves to `Pictures/MVLC` (Android 10+) or the app pictures folder (Android 8–9).
+- Picture-in-picture: press Home while playing a single pane to enter a PiP window (can be disabled in Settings).
+- Background play: optional switch to keep audio playing when backgrounded or screen off (some systems may restrict background execution).
+- Keep screen on, loop, play/pause all.
 
-### 整体设置（主界面右上角齿轮）
-- 外观：主题（跟随系统 / 深色 / 浅色）、字幕大小
-- 屏幕方向：跟随陀螺仪 / 锁定竖屏 / 锁定横屏
-- 播放：默认倍速、默认画面比例、声音模式、自动播放下一集、自动加载同名字幕、画中画、后台播放、自动生成预览图、记忆播放进度、保持屏幕常亮
-- 布局：自动布局、自动加载上次布局、已保存布局管理、清除上次自定义布局
-- 应用锁：4 位 PIN（加盐 SHA-256 保存）、修改密码、锁定时长（立即 / 1 分钟 / 5 分钟）
-- 数据：清除预览图缓存、清除最近播放、清除播放统计、导出备份（JSON，含服务器/收藏/地址）、导入备份、导出日志、清除日志
-- 关于
+### Global settings (gear icon at the top right of the main screen)
+- Appearance: theme (follow system / dark / light), subtitle size
+- Screen orientation: follow sensor / lock portrait / lock landscape
+- Playback: default speed, default aspect ratio, audio mode, auto-play next, auto-load same-name subtitle, picture-in-picture, background play, auto-generate previews, resume position, keep screen on
+- Layout: auto layout, auto-load last layout, manage saved layouts, clear last custom layout
+- App lock: 4-digit PIN (salted SHA-256), change PIN, lock timeout (immediately / 1 minute / 5 minutes)
+- Data: clear preview cache, clear recently played, clear playback stats, export backup (JSON with servers/favorites/URLs), import backup, export logs, clear logs
+- About
 
-## 安装
+## Installation
 
-1. 从 [Releases](https://github.com/yiayiz/MVLC/releases) 下载 `MVLC-v1.1.0-android.apk`（或自行构建，见下方「构建」）。
-2. 把 APK 传到手机（微信/QQ 传文件、数据线拷贝、或局域网下载均可）。
-3. 在文件管理里点击 APK 安装；首次会提示「允许安装未知来源应用」，按提示允许即可（部分机型可能提示风险，选择「继续安装」）。
-4. 打开「MVLC」，首次进入「本地」会请求媒体权限，允许后即可看到本机视频。
+1. Download `MVLC-v1.1.0-android.apk` from [Releases](https://github.com/yiayiz/MVLC/releases) (or build it yourself, see "Build" below).
+2. Copy the APK to the phone (WeChat/QQ file transfer, USB cable, or LAN download).
+3. Tap the APK in the file manager to install; the first time you will be asked to allow installing from unknown sources (some devices may show a risk warning — choose "Continue installation").
+4. Open "MVLC"; the first time you enter "Local" it asks for media permission — allow it to see local videos.
 
-## 使用
+## Usage
 
-1. **添加服务器**：右上角 `+` →「添加 WebDAV 服务器」或「添加 SMB 服务器」。
-   - WebDAV 示例（群晖）：主机 `192.168.1.10`，端口 `5005`，路径 `/dav`（或留空），填用户名密码；HTTPS 自签名证书勾选「忽略 HTTPS 证书校验」。可先点「测试连接」。
-   - SMB 示例：主机 `192.168.1.10`，端口 `445`，共享名 `video`（或 `homes`、`public` 等），填用户名密码。
-   - 保存后顶部会出现服务器标签，长按标签可编辑/删除。
-2. **选片**：缩略图墙里点视频勾选（可跨文件夹/跨服务器多选），底部显示「已选 N 个」，点「播放」进入多屏；长按某个视频可立即单播；点缩略图右上角星标可收藏。
-3. **多屏界面**：
-   - 顶部：返回、标题/副标题（画面数·布局·折叠状态）、全部播放/暂停、声音模式、布局菜单、更多菜单。
-   - 每个窗格：顶部有收藏星标、最大化、关闭、`⋮`（播放列表 / 截图 / 外挂字幕 / 重试 / 交换窗格 / 关闭）；底部有播放、倍速、画面比例、静音、音轨/字幕、锁定。
-   - 布局菜单：自动布局、预设布局、我的布局、保存当前布局、删除已保存布局、自动加载上次布局开关。
-   - 更多菜单：全部倍速、全部画面比例、全部静音、循环播放、自动播放下一集、屏幕方向、设置、操作说明。
-4. **网络地址**：`+` →「添加网络地址 / m3u8」，粘贴 m3u8 或 mp4 地址；`.m3u` 频道列表会自动解析成多个条目。
+1. **Add a server**: `+` at the top right → "Add WebDAV server" or "Add SMB server".
+   - WebDAV example (Synology): host `192.168.1.10`, port `5005`, path `/dav` (or empty), username and password; tick "Ignore HTTPS certificate" for self-signed certificates. "Test connection" is available.
+   - SMB example: host `192.168.1.10`, port `445`, share `video` (or `homes`, `public` etc.), username and password.
+   - After saving, a server chip appears at the top; long-press the chip to edit/delete.
+2. **Pick videos**: tap videos in the thumbnail wall to select them (multi-select across folders and servers); the bottom bar shows "N selected" — tap "Play" to enter multi-pane playback. Long-press a video to play it immediately; tap the star at the top right of a tile to favorite it.
+3. **Multi-pane screen**:
+   - Top: back, title/subtitle (pane count · layout · fold state), play/pause all, audio mode, layout menu, more menu.
+   - Each pane: favorite star, maximize, close and `⋮` (playlist / screenshot / external subtitle / retry / swap panes) at the top; play, speed, aspect ratio, mute, audio/subtitles and lock at the bottom.
+   - Layout menu: auto layout, preset layouts, my layouts, save current layout, delete saved layout, auto-load last layout toggle.
+   - More menu: speed for all, aspect ratio for all, mute all, loop, auto-play next, orientation, settings, gesture help.
+4. **Network URLs**: `+` → "Add network URL / m3u8", paste an m3u8 or mp4 URL; `.m3u` channel lists are parsed into multiple entries.
 
-## 工程结构
+## Project layout
 
 ```
 android/
 ├─ app/src/main/java/com/fang/multiplay/
-│  ├─ MainActivity.kt            源浏览：缩略图墙/列表、排序、搜索、收藏分组、应用锁、添加服务器与地址
-│  ├─ PlayerActivity.kt          多窗格播放：ExoPlayer 管理、布局模式、折叠监听、播放列表、截图、画中画、音频焦点、预览图截取
-│  ├─ SettingsActivity.kt        整体设置（外观 / 播放 / 布局 / 应用锁 / 数据 / 关于）
-│  ├─ App.kt                     初始化、主题、前后台生命周期（应用锁用）
-│  ├─ AppLog.kt                  文件日志与崩溃记录
-│  ├─ data/                      Models、ServerStore（Keystore 加密密码）、UrlStore、FavoriteStore（分组）、ThumbStore、LayoutStore、Settings、MetaStore、AppLock、CryptoBox、BackupManager
-│  ├─ source/                    WebDavClient、SmbSessionManager、LocalBrowser、M3uParser、HttpClients、VideoFiles
-│  ├─ player/                    MediaSourceBuilder、SmbDataSource（断线重连）、SmbMediaDataSource、HttpMediaDataSource、SubtitleHelper
-│  └─ ui/                        SplitLayout（可拖拽分隔条）、LayoutModel（布局引擎/自动求解/27 种预设）、
-│                                LayoutCodec（布局序列化）、PlayerPaneView（窗格/控件/手势）、EntryAdapter（缩略图墙/列表）、ThumbLoader
-├─ app/src/test/                 布局引擎单测 + Robolectric 冒烟/功能测试 + 升级功能测试 + SMB/WebDAV 集成测试（37 个用例）
-├─ app/build.gradle.kts          依赖与构建配置（Media3 1.5.1、OkHttp 4.12、smbj 0.14）
-├─ app/debug.keystore            release 复用 debug 签名（仅用于自用安装）
+│  ├─ MainActivity.kt            Source browsing: thumbnail wall/list, sort, search, favorite groups, app lock, add servers and URLs
+│  ├─ PlayerActivity.kt          Multi-pane playback: ExoPlayer management, layout modes, fold listener, playlist, screenshot, PiP, audio focus, preview capture
+│  ├─ SettingsActivity.kt        Global settings (appearance / playback / layout / app lock / data / about)
+│  ├─ App.kt                     Init, theme, foreground/background lifecycle (for app lock)
+│  ├─ AppLog.kt                  File log and crash log
+│  ├─ data/                      Models, ServerStore (Keystore-encrypted passwords), UrlStore, FavoriteStore (groups), ThumbStore, LayoutStore, Settings, MetaStore, AppLock, CryptoBox, BackupManager
+│  ├─ source/                    WebDavClient, SmbSessionManager, LocalBrowser, M3uParser, HttpClients, VideoFiles
+│  ├─ player/                    MediaSourceBuilder, SmbDataSource (reconnect), SmbMediaDataSource, HttpMediaDataSource, SubtitleHelper
+│  └─ ui/                        SplitLayout (draggable splitters), LayoutModel (layout engine/auto solver/27 presets),
+│                                LayoutCodec (layout serialization), PlayerPaneView (pane/controls/gestures), EntryAdapter (thumbnail wall/list), ThumbLoader
+├─ app/src/test/                 Layout engine unit tests + Robolectric smoke/feature tests + upgrade tests + SMB/WebDAV integration tests (36 cases)
+├─ app/build.gradle.kts          Dependencies and build config (Media3 1.5.1, OkHttp 4.12, smbj 0.14)
+├─ app/debug.keystore            Release reuses the debug signature (for personal installation only)
 ├─ build.gradle.kts / settings.gradle.kts / gradle.properties
-├─ CHANGELOG.md                  版本记录
-└─ README.md / README.en.md
+├─ CHANGELOG.md                  Version history
+└─ README.md / README.zh-CN.md
 ```
 
-## 构建
+## Build
 
-需要 JDK 17、Android SDK 35（build-tools 35.0.0）和 Gradle 8.9（Android Gradle Plugin 8.7.3、Kotlin 2.0.21）。
+Requires JDK 17, Android SDK 35 (build-tools 35.0.0) and Gradle 8.9 (Android Gradle Plugin 8.7.3, Kotlin 2.0.21).
 
-1. 用 Android Studio 打开 `android/` 目录（首次会自动生成 Gradle Wrapper 并下载依赖），或命令行安装 Gradle 8.9。
-2. 配置 SDK 路径：设置环境变量 `ANDROID_HOME`，或在 `android/local.properties` 写入 `sdk.dir=<Android SDK 路径>`（该文件不入库）。
-3. 构建 / 测试：
+1. Open the `android/` folder in Android Studio (it generates the Gradle wrapper and downloads dependencies on first open), or install Gradle 8.9 for the command line.
+2. Configure the SDK path: set the `ANDROID_HOME` environment variable, or write `sdk.dir=<Android SDK path>` into `android/local.properties` (not committed).
+3. Build / test:
 
 ```bash
-# 在 android/ 目录下
-gradle :app:assembleRelease      # 输出 app/build/outputs/apk/release/app-release.apk
-gradle :app:testDebugUnitTest    # 运行 37 个单元/冒烟/功能/集成测试
+# from the android/ directory
+gradle :app:assembleRelease      # outputs app/build/outputs/apk/release/app-release.apk
+gradle :app:testDebugUnitTest    # runs the 37 unit/smoke/feature/integration tests
 ```
 
-`app/build.gradle.kts` 中 release 目前复用 `app/debug.keystore` 签名（仅用于自用安装）；如需正式发布请替换为自己的 keystore。
+The release build in `app/build.gradle.kts` currently reuses `app/debug.keystore` for signing (personal installation only); replace it with your own keystore for a public release.
 
-## 已知限制
+## Known limitations
 
-- WebDAV 仅支持 Basic 认证（不支持 Digest）；自签名 HTTPS 需勾选忽略证书校验。
-- SMB 需要填写共享名（smbj 不枚举共享列表）；默认端口 445。
-- 同时解码路数受手机硬件解码器数量限制（折叠屏手机一般可同时硬解 4–6 路 1080p；超出时部分窗格可能提示解码失败，可关闭部分窗格或降低码率）。
-- 远程视频缩略图按需生成，HLS / DASH 流不生成缩略图（播放后自动截取首帧）。
-- 后台播放没有前台服务通知，部分系统（省电策略严格时）可能在一段时间后暂停后台播放。
-- 未实现投屏（DLNA/Chromecast）、直播录制。
+- WebDAV supports Basic auth only (no Digest); tick "ignore certificate" for self-signed HTTPS.
+- SMB requires the share name (smbj does not enumerate shares); default port 445.
+- The number of simultaneous decoders is limited by the phone's hardware decoders (a foldable phone typically decodes 4–6 1080p streams at once; beyond that some panes may report a decoding error — close some panes or lower the bitrate).
+- Remote video thumbnails are generated on demand; HLS / DASH streams do not get thumbnails (the first frame is captured after playback starts).
+- Background play has no foreground-service notification, so some systems with strict battery policies may pause it after a while.
+- Casting (DLNA/Chromecast) and stream recording are not implemented.
 
-## 许可证
+## License
 
 [MIT](../LICENSE)
